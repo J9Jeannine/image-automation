@@ -81,7 +81,12 @@ Datenquelle ist **kein** freies Ad-Library-Suchergebnis, sondern das bestehende
       aufrufen (bzw. den entsprechenden Tab, falls das Tool Tab-Auswahl unterstützt).
    b. Zeilen ab `tabs.<TAB>.start_row` bis zur letzten befüllten Zeile durchgehen.
    c. Pro Zeile: existiert an der Zelle in Spalte `sheet.columns.ad_library_links_comment_column`
-      (M) ein Kommentar-Thread? Falls ja: **Head-Post-Inhalt UND alle Replies** als
+      (M) ein Kommentar-Thread? **Ausnahme ZA: dort ist es Spalte `N`, nicht `M`** — der
+      ZA-Tab hat eine Spalte mehr (`M` = Date Completed, `N` = Competitor Ad Link/Drive
+      Link). Nennt ein Tab unter `sheet.tabs.<TAB>` ein eigenes
+      `ad_library_links_comment_column`, hat dieser Buchstabe **Vorrang** vor dem `M` in
+      `sheet.columns`. Wer in ZA auf `M` sucht, findet nichts und überspringt den ganzen
+      Tab still. Falls ja: **Head-Post-Inhalt UND alle Replies** als
       Ad-Library-Permalinks sammeln (mehrere Team-Mitglieder posten oft in derselben
       Zelle nacheinander — nichts davon verwerfen).
 2. Gegen `<Projektordner>/<market_code>/State/processed_comments.json` in Drive
