@@ -80,8 +80,15 @@ Datenquelle ist **kein** freies Ad-Library-Suchergebnis, sondern das bestehende
    a. `Google_Drive.read_file_content` mit `includeComments: true` auf `sheet.id`
       aufrufen (bzw. den entsprechenden Tab, falls das Tool Tab-Auswahl unterstützt).
    b. Zeilen ab `tabs.<TAB>.start_row` bis zur letzten befüllten Zeile durchgehen.
-   c. Pro Zeile: existiert an der Zelle in Spalte `sheet.columns.ad_library_links_comment_column`
-      (M) ein Kommentar-Thread? Falls ja: **Head-Post-Inhalt UND alle Replies** als
+   c. Pro Zeile: existiert an der Zelle in der Ad-Link-Spalte **dieses Tabs** ein
+      Kommentar-Thread? Die Spalte steht pro Tab in
+      `sheet.tabs.<TAB>.ad_library_links_comment_column` und ist **nicht in allen Tabs
+      dieselbe**: `FI` = **M**, `FRCA` = **M**, `NL/BE new` = **M**, **`ZA` = `N`**.
+      Grund: der ZA-Tab hat die Zusatzspalte `K` („SKU/ € Price"), dadurch ist dort alles
+      ab `K` um eine Spalte verschoben (`ZA!M` = „Date Completed",
+      `ZA!N` = „Competitor Ad Link/Drive Link"). Wer in ZA auf `M` liest, findet nie einen
+      Thread und überspringt damit **stillschweigend alle ZA-Zeilen**. `D`/`G`/`J` sind in
+      allen vier Markt-Tabs gleich. Falls ja: **Head-Post-Inhalt UND alle Replies** als
       Ad-Library-Permalinks sammeln (mehrere Team-Mitglieder posten oft in derselben
       Zelle nacheinander — nichts davon verwerfen).
 2. Gegen `<Projektordner>/<market_code>/State/processed_comments.json` in Drive

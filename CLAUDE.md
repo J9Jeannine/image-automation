@@ -145,7 +145,7 @@ Die Routine prüft in **jedem** Lauf **zwei** Quellen im selben Funnel Sheet:
 | | Markt-Tabs `FI` / `FRCA` / `ZA` / `NL/BE new` | Tab `Winning Products` |
 |---|---|---|
 | Markt | = Tab-Name (Ausnahme: Tab `NL/BE new` = Markt `NLBE`) | **Spalte A** (pro Zeile) |
-| Ad-Links als Kommentar auf | Spalte **M** | Spalte **D** |
+| Ad-Links als Kommentar auf | Spalte **M** — **Ausnahme `ZA`: Spalte `N`** | Spalte **D** |
 | Produktname | Spalte **G** | Spalte **C** |
 | Preis | Spalte **J** | gibt es nicht — im Markt-Tab nachschlagen |
 
@@ -158,6 +158,13 @@ schicken und die Antwort (`sheet: ok: …` bzw. `ERROR: …`) wörtlich in den A
 übernehmen. Steht dort `ERROR` oder fehlt das Feld `sheet`, ist der Sheet-Eintrag
 **nicht** passiert — das muss im Bericht stehen, nie „erledigt“ behaupten.
 Siehe `docs/sheet-writeback-SOP.md`.
+
+**Die Ad-Link-Spalte ist nicht in allen Markt-Tabs dieselbe.** `FI`, `FRCA` und
+`NL/BE new` = **M**, **`ZA` = `N`** — der ZA-Tab hat die Zusatzspalte `K` („SKU/ € Price"),
+dadurch ist dort alles ab `K` um eine Spalte verschoben. Verbindlich ist
+`config/automation.config.json` → `sheet.tabs.<TAB>.ad_library_links_comment_column`.
+Wer in ZA auf `M` liest, findet nie einen Thread und überspringt stillschweigend alle
+ZA-Zeilen. Am 2026-12-01 an den Kopfzeilen des Live-Sheets nachgemessen.
 
 **Die Buchstaben der einen Quelle gelten nie für die andere.** Ablauf für die Markt-Tabs:
 `docs/workflow.md` Schritt 2–8. Ablauf für `Winning Products`: `docs/workflow.md`
