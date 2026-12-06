@@ -149,6 +149,13 @@ Die Routine prüft in **jedem** Lauf **zwei** Quellen im selben Funnel Sheet:
 | Produktname | Spalte **G** | Spalte **C** |
 | Preis | Spalte **J** | gibt es nicht — im Markt-Tab nachschlagen |
 
+**Zweiter regulärer Weg in Spalte M: ein Drive-Ordner-Link als Zellwert.** Steht in M
+kein Kommentar-Thread, aber ein Link auf einen Drive-Ordner, sind die Bilder in diesem
+Ordner die Quell-Ads. Dort legt die Routine `COMPETITOR ADS - J9 Success Sheet` die aus
+der Werbebibliothek geholten Originale ab. Kein Sonderfall, nicht überspringen.
+Stehen beide da, hat der Kommentar-Thread Vorrang. Ablauf: `docs/workflow.md`
+Schritt 2 Punkt 1d und der Kasten vor Schritt 4.
+
 **Das Sheet wird von der Routine nur gelesen.** Den Eintrag `L`/`N`/`O`/`P` (Datum, claude,
 Ordner-Link, Status) macht die Apps-Script-Web-App selbst: nach **jedem** Bild-Upload ruft
 `doPost` die Funktion `fillFunnelSheet()` auf (Code: `apps-script/Code.gs`), zusätzlich

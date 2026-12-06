@@ -84,11 +84,31 @@ Datenquelle ist **kein** freies Ad-Library-Suchergebnis, sondern das bestehende
       (M) ein Kommentar-Thread? Falls ja: **Head-Post-Inhalt UND alle Replies** als
       Ad-Library-Permalinks sammeln (mehrere Team-Mitglieder posten oft in derselben
       Zelle nacheinander — nichts davon verwerfen).
+   d. **Kein Kommentar-Thread, aber ein Drive-Ordner-Link im Zellwert?** Dann ist der
+      Ordner die Quelle. Das ist der zweite reguläre Weg, kein Sonderfall: die Routine
+      `COMPETITOR ADS - J9 Success Sheet` legt die Quellbilder fertig in Drive ab und
+      schreibt den Ordner als `=HYPERLINK("https://drive.google.com/drive/folders/<ID>";"<Name>")`
+      nach M. Vorgehen:
+      - Ordner-ID aus dem Zellwert ziehen (Formel **und** Hyperlink-Ziel prüfen — je
+        nachdem, wie die Zelle gesetzt wurde, steht der Link in `=HYPERLINK(...)` oder
+        in `cell.hyperlink.target`).
+      - Den Ordner auflisten und **alle** Bilddateien als Quell-Ads übernehmen, in der
+        Reihenfolge ihrer Dateinamen (`1_<Konkurrent>_comp.jpg`, `2_…`, …).
+      - Ad-Library-Permalinks gibt es in diesem Fall nicht. **Schritt 4 entfällt für
+        diese Zeile** — die Bilder liegen schon vor. Weiter mit Schritt 4, Punkt 5
+        (Dedup-Check) und dann Schritt 5.
+      Stehen **beide** da (Kommentar-Thread *und* Ordner-Link), hat der Kommentar-Thread
+      Vorrang; der Ordner wird dann ignoriert.
 2. Gegen `<Projektordner>/<market_code>/State/processed_comments.json` in Drive
    abgleichen: pro Zeile einen Hash/Fingerprint des kompletten Kommentar-Threads
    (Head-Post + alle Reply-Inhalte) speichern. Nur Zeilen mit einem **neuen oder
    geänderten** Fingerprint gegenüber dem letzten Lauf weiterverarbeiten. Ist nichts neu:
    Lauf beenden, keine weiteren Schritte, keine Chat-Nachricht nötig (kein Spam).
+   Für Zeilen aus **1d** (Drive-Ordner statt Kommentar-Thread) wird derselbe State
+   benutzt, der Fingerprint aber über **Ordner-ID + die sortierte Liste der Dateinamen
+   mit ihren Datei-IDs** gebildet. Kommt später ein Bild in den Ordner dazu, ändert sich
+   der Fingerprint und die Zeile läuft erneut — Schritt 2b (Resume) sorgt dafür, dass
+   dann nur das fehlende Bild erzeugt wird, nicht der ganze Satz.
 2a. **Zeilen-Sperre — verpflichtend, bevor irgendetwas für eine Zeile generiert wird.**
    Grund: zwei gleichzeitig laufende Sessions (z. B. der tägliche 6-Uhr-Trigger und ein
    manueller "Jetzt ausführen"-Lauf) haben bereits einmal dieselbe Zeile parallel
@@ -182,6 +202,12 @@ Ad. Das Ergebnis (ein Bild) wird in Schritt 5 für alle Ads dieser Zeile wiederv
    nicht neu erzeugt.
 
 ## Schritt 4 — Ad-Links öffnen
+
+> **Kam die Zeile über Schritt 2, Punkt 1d (Drive-Ordner im Zellwert statt
+> Kommentar-Thread)?** Dann gibt es keine Permalinks zu öffnen. Die Quellbilder aus dem
+> Ordner herunterladen (Drive-Datei-ID → Download), dann direkt zu **Punkt 5
+> (Dedup-Check)** springen und weiter mit Schritt 5. Die Punkte 1 bis 4 unten gelten
+> nur für Zeilen mit Kommentar-Thread.
 
 Für jeden in Schritt 2 gesammelten Ad-Library-Permalink (Anzahl variiert pro Zeile — so
 viele wie im Kommentar-Thread stehen, kein fester Wert):
