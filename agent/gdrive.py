@@ -118,10 +118,28 @@ def get(file_id, dest):
     return {"file": dest, "bytes": len(data)}
 
 
+def put(file_id, src):
+    """Inhalt einer BESTEHENDEN Drive-Datei ersetzen (z. B. flagged_for_regeneration.json).
+
+    Geht mit dem Service-Account, weil keine neue Datei entsteht und damit kein
+    Kontingent gebraucht wird -- anders als beim Anlegen (siehe upload).
+    """
+    with open(src, "rb") as f:
+        data = f.read()
+    req = urllib.request.Request(
+        "https://www.googleapis.com/upload/drive/v3/files/%s"
+        "?uploadType=media&fields=id,name&supportsAllDrives=true" % file_id,
+        data=data, method="PATCH",
+        headers={"Authorization": "Bearer " + tok(),
+                 "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.loads(r.read())
+
+
 def listing(folder_id):
     q = f"'{folder_id}' in parents and trashed = false"
     u = ("https://www.googleapis.com/drive/v3/files?q=" + urllib.parse.quote(q)
-         + "&fields=files(id,name,size)&supportsAllDrives=true")
+         + "&fields=files(id,name,size,mimeType,modifiedTime)&supportsAllDrives=true")
     _, r = api(u)
     return sorted(r.get("files", []), key=lambda x: x["name"])
 
@@ -130,5 +148,5 @@ if __name__ == "__main__":
     cmd, args = sys.argv[1], sys.argv[2:]
     out = {"folder": folder, "upload": upload, "rename": rename,
            "list": listing, "find": find, "children": children,
-           "get": get}[cmd](*args)
+           "get": get, "put": put}[cmd](*args)
     print(json.dumps(out, ensure_ascii=False, indent=2))
