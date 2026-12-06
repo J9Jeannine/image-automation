@@ -65,8 +65,12 @@ laut `config/automation.config.json` → `cadence` (Default: täglich).
 ## Schritt 2 — Sheet lesen & neue Ad-Links finden
 
 > **ZWEI QUELLEN, VERSCHIEDENE SPALTEN — nicht vermischen.**
-> Dieser Schritt 2 beschreibt die **Markt-Tabs `FI` und `FRCA`**: Kommentare auf
-> Spalte **M**, Produktname aus **G**, Rückschreiben nach **L/N/O/P**.
+> Dieser Schritt 2 beschreibt die **Markt-Tabs `FI`, `FRCA`, `ZA` und `NL/BE new`**:
+> Kommentare auf Spalte **M**, Produktname aus **G**, Rückschreiben nach **L/N/O/P**.
+> **Ausnahme `ZA`:** dieser Tab hat eine Spalte mehr (`K`), ab `L` ist alles um eins
+> nach rechts verschoben — Kommentare auf **N**, Rückschreiben nach **M/O/P/Q**.
+> Spalte nie fest annehmen, sondern aus `config/automation.config.json` →
+> `sheet.tabs.<tab>.ad_links_column` lesen (CLAUDE.md §4a).
 > Der Tab **`Winning Products`** hat **andere Spaltenbuchstaben**: Kommentare auf
 > Spalte **D**, Produktname aus **C**, Rückschreiben nach **G/H/I**. Für ihn gilt
 > **Anhang A** am Ende dieser Datei — nichts aus Schritt 2 bis 8 mit den hier
@@ -530,16 +534,21 @@ die falsche Spalte. Config: `sheet.winning_products_tab`.
 
 ## A.0 Spaltenvergleich — auswendig falsch, deshalb hier zum Nachschlagen
 
-| Bedeutung | Tabs `FI` / `FRCA` | Tab `Winning Products` |
-|---|---|---|
-| Markt | = Tab-Name | **Spalte A** (pro Zeile: FI, NLBE, FRCA, SE, UK …) |
-| Produktname für Dateinamen | Spalte **G** (`new PR NAME`) | Spalte **C** (`Product`) |
-| Kommentar-Thread mit den Ad-Bild-Links | Spalte **M** | Spalte **D** |
-| Preis | Spalte **J** | **gibt es nicht** — im Markt-Tab nachschlagen (A.3) |
-| Bearbeiter (nur lesen) | Spalte **N** | Spalte **G** |
-| Lauf-Datum (nur lesen) | Spalte **L** | Spalte **I** |
-| Link auf den Ergebnis-Ordner (nur lesen) | Spalte **O** | Spalte **H** |
-| Status (nur lesen) | Spalte **P** | **gibt es nicht** |
+| Bedeutung | `FI` / `FRCA` / `NL/BE new` | **`ZA`** | Tab `Winning Products` |
+|---|---|---|---|
+| Markt | = Tab-Name | = Tab-Name | **Spalte A** (pro Zeile: FI, NLBE, FRCA, SE, UK …) |
+| Produktname für Dateinamen | Spalte **G** (`new PR NAME`) | **G** | Spalte **C** (`Product`) |
+| Kommentar-Thread mit den Ad-Bild-Links | Spalte **M** | **N** | Spalte **D** |
+| Preis | Spalte **J** | **J** | **gibt es nicht** — im Markt-Tab nachschlagen (A.3) |
+| Bearbeiter (nur lesen) | Spalte **N** | **O** | Spalte **G** |
+| Lauf-Datum (nur lesen) | Spalte **L** | **M** | Spalte **I** |
+| Link auf den Ergebnis-Ordner (nur lesen) | Spalte **O** | **P** | Spalte **H** |
+| Status (nur lesen) | Spalte **P** | **Q** | **gibt es nicht** |
+
+`ZA` hat eine Spalte mehr als die anderen Markt-Tabs (`K = SKU/€ Price`); ab `L` ist dort
+alles um eins nach rechts verschoben. `D`, `G` und `J` stimmen überein. Verbindlich ist
+`config/automation.config.json` → `sheet.tabs.<tab>.ad_links_column` und
+`…writeback_columns` — siehe CLAUDE.md §4a.
 
 > Die vier unteren Zeilen stehen nur zur Orientierung hier. **Die Routine schreibt in
 > keine dieser Spalten** — und auch in keine andere. Siehe Schritt 8.2.

@@ -5,7 +5,9 @@ Zwei Quellen, nie vermischen:
   J9 Success Sheet, Tab Blad1 -- A Konkurrenzname, B Konkurrenz-URL,
                                 C Ad-Library-Links, D "In sheet"
   Funnel Sheet, Markt-Tabs    -- C Konkurrenzname, D Konkurrenz-URL,
-                                G unser Produktname, M Ad-Link/Drive-Link
+                                G unser Produktname,
+                                Ad-Link/Drive-Link: M -- aber im ZA-Tab N
+                                (ZA hat eine Spalte mehr, siehe ad_links_column)
 
 CLI:
   python3 agent/gsheets.py j9-new [baseline]   -> neue J9-Zeilen (Standard-Baseline 223)
@@ -82,13 +84,33 @@ def j9_new(baseline=BASELINE):
     return out
 
 
+def ad_links_column(tab):
+    """Spalte der Ad-Links fuer DIESEN Tab.
+
+    Nicht fest "M": der ZA-Tab hat eine Spalte mehr (K = "SKU/ EUR Price") und fuehrt
+    die Ad-Links deshalb in N. Wer hier M annimmt, findet in ZA nie einen Link.
+    Verbindlich ist sheet.tabs.<tab>.ad_links_column in der Config.
+    """
+    t = tabs().get(tab, {})
+    col = (t.get("ad_links_column") or "").strip().upper()
+    if not col:
+        raise SystemExit(
+            "Tab %r hat kein ad_links_column in config/automation.config.json. "
+            "Spalte nicht raten -- Header-Zeile pruefen und eintragen." % tab)
+    return col
+
+
 def funnel():
     tok, _ = gauth.get_token(RO)
     out = []
     for tab in tabs():
-        rows = values(tok, FUNNEL, a1(tab, "A1:M1000"))
+        col = ad_links_column(tab)
+        last = max("M", col)                      # bis mindestens Spalte M lesen
+        rows = values(tok, FUNNEL, a1(tab, "A1:%s1000" % last))
+        width = ord(last) - 64
+        idx = ord(col) - 65
         for i, row in enumerate(rows, start=1):
-            row = row + [""] * (13 - len(row))
+            row = row + [""] * (width - len(row))
             if not (row[2] or "").strip():
                 continue
             out.append({
@@ -96,19 +118,23 @@ def funnel():
                 "competitor": (row[2] or "").strip(),
                 "competitor_url": (row[3] or "").strip(),
                 "our_name": (row[6] or "").strip(),
-                "m_filled": bool((row[12] or "").strip()),
+                "ad_links_column": col,
+                "ad_links_filled": bool((row[idx] or "").strip()),
             })
     return out
 
 
 def write_m(tab, row, folder_id, label):
-    """Spalte M im Format der Zeilen darueber: ein HYPERLINK, Anzeigetext = Name."""
+    """Ad-Link-Spalte dieses Tabs im Format der Zeilen darueber: ein HYPERLINK.
+
+    Spalte kommt aus ad_links_column(tab) -- in ZA ist das N, nicht M.
+    """
     tok, _ = gauth.get_token(RW)
     if '"' in label:
         raise SystemExit("Anfuehrungszeichen im Namen -- Formel waere kaputt")
     formula = ('=HYPERLINK("https://drive.google.com/drive/folders/%s";"%s")'
                % (folder_id, label))
-    rng = a1(tab, "M%s" % row)
+    rng = a1(tab, "%s%s" % (ad_links_column(tab), row))
     u = ("https://sheets.googleapis.com/v4/spreadsheets/%s/values/%s"
          "?valueInputOption=USER_ENTERED"
          % (FUNNEL, urllib.parse.quote(rng, safe="")))

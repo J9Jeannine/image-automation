@@ -11,34 +11,64 @@
       "note": "Spaltenbelegung verifiziert an BEIDEN Tabs (FRCA per Drive-Kommentar-API, FI per XLSX-Export/openpyxl, da das Drive-Tool nur den FRCA-Tab zurueckgab): D = 'Competitor URL / Content', G = 'new PR NAME' = unser Produktname, J = 'Bundle/deal offer' = Preisstufen (EUR fuer FI, CAD fuer FRCA), M = 'Competitor Ad Link/Drive Link' -- die eigentlichen Meta-Ad-Library-Links haengen als Kommentar-Thread an der M-Zelle, inkl. Antworten anderer Teammitglieder. FI-Tab bestaetigt strukturell identisch zu FRCA (getestet an Zeile 52: variclex -> vanix).",
       "gilt_nur_fuer": "ACHTUNG: Diese Spaltenbelegung gilt AUSSCHLIESSLICH fuer die Markt-Tabs FI, FRCA, ZA und 'NL/BE new' (siehe sheet.tabs). ZA am 2026-10-14 per Screenshot von Jeannine bestaetigt: D = Competitor URL, G = new PR NAME, J = Bundle/deal offer in ZAR (z. B. 599.00), M = Competitor Ad Link/Drive Link, erste Produktzeile = 3. 'NL/BE new' ebenso am 2026-10-14 per Screenshot bestaetigt (J = Euro, z. B. 39.95). Der Tab 'Winning Products' hat voellig andere Spaltenbuchstaben -- siehe sheet.winning_products_tab. Die beiden NIEMALS vermischen.",
       "kein_rueckschreiben": "Die Routine schreibt NICHTS in das Funnel Sheet -- weder Datum noch Bearbeiter, Ordner-Link oder Status. Das uebernimmt ein Trigger im Google-Konto des Nutzers. Fuer die Routine ist das Sheet REIN LESEND (Kommentar-Threads auf M, Produktname aus G, Preis aus J, Competitor-URL aus D). Frueher wurden L/N/O/P per Sheets API geschrieben -- das ist ersatzlos gestrichen, samt dem dafuer benutzten Service-Account und dem Scope .../auth/spreadsheets.",
-      "vom_nutzer_trigger_gefuellt": "Nur zur Orientierung, NICHT von der Routine zu beschreiben: L = Lauf-Datum, N = Bearbeiter, O = Ordner-Link, P = Status."
+      "vom_nutzer_trigger_gefuellt": "Nur zur Orientierung, NICHT von der Routine zu beschreiben: fuer FI/FRCA/'NL/BE new' L = Lauf-Datum, N = Bearbeiter, O = Ordner-Link, P = Status; fuer ZA um eins verschoben M/O/P/Q. Verbindlich ist 'writeback_columns' im Tab-Eintrag.",
+      "ad_library_links_comment_column_note": "NUR FALLBACK. Verbindlich ist 'ad_links_column' im jeweiligen Tab-Eintrag unter sheet.tabs -- der ZA-Tab weicht ab (N statt M, siehe dort 'spalten_verschiebung')."
     },
     "tabs": {
       "FI": {
         "start_row": 52,
         "language": "fi",
         "language_name": "Finnisch",
-        "market_code": "FI"
+        "market_code": "FI",
+        "ad_links_column": "M",
+        "writeback_columns": {
+          "date": "L",
+          "editor": "N",
+          "folder_link": "O",
+          "status": "P"
+        }
       },
       "FRCA": {
         "start_row": 33,
         "language": "fr-CA",
         "language_name": "Quebec-Franzoesisch (fr-CA), NICHT Frankreich-Franzoesisch",
-        "market_code": "FRCA"
+        "market_code": "FRCA",
+        "ad_links_column": "M",
+        "writeback_columns": {
+          "date": "L",
+          "editor": "N",
+          "folder_link": "O",
+          "status": "P"
+        }
       },
       "ZA": {
         "start_row": 3,
         "language": "en-ZA",
         "language_name": "Suedafrikanisches Englisch (en-ZA), britische Schreibweise, NICHT US-Englisch",
         "market_code": "ZA",
-        "note": "Tab-Name 'ZA'. Preise in J stehen ohne Waehrung mit Punkt ('599.00') -> im Bild 'R599.00'."
+        "note": "Tab-Name 'ZA'. Preise in J stehen ohne Waehrung mit Punkt ('599.00') -> im Bild 'R599.00'.",
+        "ad_links_column": "N",
+        "writeback_columns": {
+          "date": "M",
+          "editor": "O",
+          "folder_link": "P",
+          "status": "Q"
+        },
+        "spalten_verschiebung": "ACHTUNG, EINZIGER TAB MIT ABWEICHENDEN SPALTEN. Der ZA-Tab hat eine Spalte MEHR als FI/FRCA/'NL/BE new': K = 'SKU/ € Price'. Ab L ist deshalb alles um eins nach rechts verschoben. ZA: M = 'Date Completed', N = 'Competitor Ad Link/Drive Link', O = 'Link to Videos /Images', Q = 'Video/Images Comments'. Die Spalten D (Competitor URL), G (new PR NAME) und J (Bundle/deal offer) stimmen mit den anderen Tabs ueberein -- nur ab L wird verschoben. Verifiziert am 2026-12-06 durch Auslesen von A1:Q2 aller vier Markt-Tabs. Wer hier M statt N liest, findet in ZA nie einen Ad-Link -- genau das ist monatelang passiert."
       },
       "NL/BE new": {
         "start_row": 5,
         "language": "nl",
         "language_name": "Neutrales Niederlaendisch fuer NL UND Flandern (docs/language-rules.md 4.3), Anrede je/jouw",
         "market_code": "NLBE",
-        "note": "Tab-Name ist 'NL/BE new' (NICHT der alte Tab 'NLBE'). Zeilen 3 (TanLux/GlowTan) und 4 (Pootfris/Dentalis) sind am 2026-10-14 schon erledigt (Set 1 in M) -> Start ab Zeile 5, damit keine Ad doppelt entsteht. Preise in J stehen mit Punkt ('39.95') -> im Bild '€ 39,95'."
+        "note": "Tab-Name ist 'NL/BE new' (NICHT der alte Tab 'NLBE'). Zeilen 3 (TanLux/GlowTan) und 4 (Pootfris/Dentalis) sind am 2026-10-14 schon erledigt (Set 1 in M) -> Start ab Zeile 5, damit keine Ad doppelt entsteht. Preise in J stehen mit Punkt ('39.95') -> im Bild '€ 39,95'.",
+        "ad_links_column": "M",
+        "writeback_columns": {
+          "date": "L",
+          "editor": "N",
+          "folder_link": "O",
+          "status": "P"
+        }
       }
     },
     "winning_products_tab": {

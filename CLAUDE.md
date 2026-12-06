@@ -181,19 +181,44 @@ Die Routine prüft in **jedem** Lauf **zwei** Quellen im selben Funnel Sheet:
 | | Markt-Tabs `FI` / `FRCA` / `ZA` / `NL/BE new` | Tab `Winning Products` |
 |---|---|---|
 | Markt | = Tab-Name (Ausnahme: Tab `NL/BE new` = Markt `NLBE`) | **Spalte A** (pro Zeile) |
-| Ad-Links als Kommentar auf | Spalte **M** | Spalte **D** |
+| Ad-Links als Kommentar auf | Spalte **M** — **aber `ZA`: Spalte N** | Spalte **D** |
 | Produktname | Spalte **G** | Spalte **C** |
 | Preis | Spalte **J** | gibt es nicht — im Markt-Tab nachschlagen |
 
-**Zweiter regulärer Weg in Spalte M: ein Drive-Ordner-Link als Zellwert.** Steht in M
+### Der ZA-Tab hat andere Spalten als die übrigen Markt-Tabs
+
+`ZA` hat eine Spalte **mehr**: `K = SKU/€ Price`. Ab `L` ist dort deshalb **alles um eins
+nach rechts verschoben**. `D`, `G` und `J` stimmen mit den anderen Tabs überein, alles ab
+`L` nicht:
+
+| | `FI` / `FRCA` / `NL/BE new` | **`ZA`** |
+|---|---|---|
+| Competitor-Ad-Link (Quelle) | **M** | **N** |
+| Ordner-Link der Routine | **O** | **P** |
+| Lauf-Datum | L | M |
+| Bearbeiter | N | O |
+| Status | P | Q |
+
+**Die Spalte nie fest als `M` annehmen.** Verbindlich ist
+`config/automation.config.json` → `sheet.tabs.<tab>.ad_links_column` bzw.
+`…writeback_columns`; `sheet.columns.ad_library_links_comment_column` ist nur noch
+Fallback. Hilfsfunktion: `agent/gsheets.py` → `ad_links_column(tab)`.
+
+Belegt am 2026-12-06 durch Auslesen von `A1:Q2` und der HYPERLINK-Formeln aller vier
+Markt-Tabs. Folge des alten Fehlers: die Routine hat in `ZA` nie einen Ad-Link gefunden
+(27 Zeilen mit Links blieben unsichtbar), und `fillFunnelSheet()` hat `claude` in die
+Quell-Spalte `ZA!N` geschrieben (steht noch in `ZA!N10`). Beides korrigiert.
+
+**Zweiter regulärer Weg in der Ad-Link-Spalte: ein Drive-Ordner-Link als Zellwert.** Steht in M
 kein Kommentar-Thread, aber ein Link auf einen Drive-Ordner, sind die Bilder in diesem
 Ordner die Quell-Ads. Dort legt die Routine `COMPETITOR ADS - J9 Success Sheet` die aus
 der Werbebibliothek geholten Originale ab. Kein Sonderfall, nicht überspringen.
 Stehen beide da, hat der Kommentar-Thread Vorrang. Ablauf: `docs/workflow.md`
 Schritt 2 Punkt 1d und der Kasten vor Schritt 4.
 
-**Das Sheet wird von der Routine nur gelesen.** Den Eintrag `L`/`N`/`O`/`P` (Datum, claude,
-Ordner-Link, Status) macht die Apps-Script-Web-App selbst: nach **jedem** Bild-Upload ruft
+**Das Sheet wird von der Routine nur gelesen.** Den Eintrag Datum/Bearbeiter/Ordner-Link/
+Status (`L`/`N`/`O`/`P`, in `ZA` `M`/`O`/`P`/`Q` — siehe Tabelle oben)
+macht die Apps-Script-Web-App selbst: nach **jedem** Bild-Upload ruft
 `doPost` die Funktion `fillFunnelSheet()` auf (Code: `apps-script/Code.gs`), zusätzlich
 stündlicher Zeit-Trigger. Die Upload-Antwort enthält dafür das Feld `"sheet"`.
 **Pflicht am Ende jedes Laufs mit Uploads:** einmal `{"action":"fill"}` an den Endpunkt

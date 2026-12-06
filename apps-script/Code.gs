@@ -1,7 +1,8 @@
 // Apps-Script-Web-App in Jeannines Google-Konto ("Unbenanntes Projekt").
 // Diese Datei ist die Quelle der Wahrheit fuer den Code im Script-Editor.
 // 1) doPost: laedt ein Bild per URL in einen Drive-Ordner (Upload der Routine).
-// 2) Nach JEDEM Upload: fillFunnelSheet() traegt L/N/O/P im Funnel Sheet ein.
+// 2) Nach JEDEM Upload: fillFunnelSheet() traegt Datum/Bearbeiter/Ordner/Status ein.
+//    Die Spalten stehen PRO TAB in COLS -- ZA weicht ab (M/O/P/Q statt L/N/O/P).
 // 3) Zusaetzlich stuendlicher Zeit-Trigger als Netz (einmalig installTrigger() ausfuehren).
 
 const SHEET_ID = '1SkD7jrC-othtbwTYyz1VCK1HPIkEKHxc_hSAvRp2iL8';
@@ -10,6 +11,24 @@ const MARKETS = {
   FRCA: '1ZeW7nKHrCMNOBH6jIKZrzNYjJWXPvQDW', // Translated-Ads/FRCA
   ZA:   '1XyBfLC5DwBBROzwwfiO25WmsyuJxRJ6f', // Translated-Ads/ZA
   'NL/BE new': '1GO1rGgSkUDMlsVhu06ACxkr4WJzrg-Mp' // Translated-Ads/NLBE
+};
+
+// Zielspalten PRO TAB -- nicht fuer alle gleich.
+//
+// Der ZA-Tab hat eine Spalte MEHR als die anderen (K = "SKU/ EUR Price"), deshalb ist
+// dort ab L alles um eins nach rechts verschoben. Vorher schrieb dieses Script fuer
+// JEDEN Tab L/N/O/P. In ZA landete damit
+//   - der Bearbeiter "claude" in Spalte N, also mitten in "Competitor Ad Link/Drive Link"
+//     (nachweisbar in ZA!N10), und
+//   - der Ordner-Link in O ("Link to Videos /Images") statt in P.
+// Belegt am 2026-12-06 durch Auslesen von A1:Q2 und der HYPERLINK-Formeln aller vier Tabs:
+// in FI/FRCA/'NL/BE new' tragen die Ordner-Links das Label unseres Produktnamens in O,
+// in ZA in P. Spiegelbild von config/automation.config.json -> sheet.tabs.<tab>.writeback_columns.
+const COLS = {
+  FI:          { date: 'L', editor: 'N', folder: 'O', status: 'P' },
+  FRCA:        { date: 'L', editor: 'N', folder: 'O', status: 'P' },
+  ZA:          { date: 'M', editor: 'O', folder: 'P', status: 'Q' },
+  'NL/BE new': { date: 'L', editor: 'N', folder: 'O', status: 'P' }
 };
 
 function json_(obj) {
@@ -42,7 +61,8 @@ function setIfEmpty_(sh, a1, value, isFormula) {
 }
 
 // Liest alle Ordner "<YYYY-MM-DD> - <Produkt>" unter Translated-Ads/<Markt> und traegt
-// fuer jede Zeile, deren Spalte G den Produktnamen hat, L/N/O/P ein -- nur leere Zellen.
+// fuer jede Zeile, deren Spalte G den Produktnamen hat, die Spalten aus COLS ein
+// -- nur leere Zellen.
 function fillFunnelSheet() {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -52,6 +72,8 @@ function fillFunnelSheet() {
     Object.keys(MARKETS).forEach(function (tab) {
       const sh = ss.getSheetByName(tab);
       if (!sh) return;
+      const col = COLS[tab];
+      if (!col) { written.push(tab + '!SKIP (keine Spalten in COLS)'); return; }
       const folders = {};
       const it = DriveApp.getFolderById(MARKETS[tab]).getFolders();
       while (it.hasNext()) {
@@ -72,11 +94,11 @@ function fillFunnelSheet() {
         const hit = folders[name.toLowerCase()];
         if (!hit) continue;
         const r = i + 1;
-        const o = setIfEmpty_(sh, 'O' + r,
+        const o = setIfEmpty_(sh, col.folder + r,
           '=HYPERLINK("https://drive.google.com/drive/folders/' + hit.id + '";"' + name + '")', true);
-        setIfEmpty_(sh, 'L' + r, hit.date, false);
-        setIfEmpty_(sh, 'N' + r, 'claude', false);
-        setIfEmpty_(sh, 'P' + r, 'in progress', false);
+        setIfEmpty_(sh, col.date + r, hit.date, false);
+        setIfEmpty_(sh, col.editor + r, 'claude', false);
+        setIfEmpty_(sh, col.status + r, 'in progress', false);
         if (o) written.push(tab + '!' + r + ' ' + name);
       }
     });

@@ -78,10 +78,27 @@ Spalte **M**, als ein einziger Link im selben Format wie die Zeilen darüber:
 Sichtbar steht in der Zelle nur der Konkurrenzname. Die Bild-Routine kann einen
 Drive-Ordner als Ganzes verarbeiten — es braucht keinen Link pro Bild.
 
+## Der ZA-Tab hat andere Spalten — erledigt am 2026-12-06
+
+`ZA` hat eine Spalte mehr (`K = SKU/€ Price`), ab `L` ist alles um eins nach rechts
+verschoben: Ad-Links in **N** statt M, Ordner-Link der Routine in **P** statt O.
+`D`/`G`/`J` stimmen überein.
+
+Die Spalte wird deshalb nirgends mehr fest als `M` angenommen:
+
+- `config/automation.config.json` → `sheet.tabs.<tab>.ad_links_column` und
+  `…writeback_columns` — pro Tab, explizit für alle vier
+- `agent/gsheets.py` → `ad_links_column(tab)`; fehlt der Eintrag, bricht es ab statt zu raten
+- `apps-script/Code.gs` → `COLS` pro Tab
+
+Gefunden hat das keine Vermutung, sondern `A1:Q2` plus die HYPERLINK-Formeln aller vier
+Tabs. Folge des alten Fehlers: 27 ZA-Zeilen mit Ad-Links waren für die Routine unsichtbar,
+und `fillFunnelSheet()` schrieb `claude` in die Quell-Spalte `ZA!N` (steht noch in `ZA!N10`
+— eine Zelle, die Jeannine von Hand leeren müsste).
+
 ## Was offen ist
 
-- Der **ZA-Tab** führt die Ad-Links in Spalte **N**, nicht M (M = „Date Completed").
-  `CLAUDE.md` §2a und die Config gehen von M aus. Die Bild-Routine sieht dort deshalb
-  nichts. Noch nicht entschieden, ob die Config oder das Sheet angepasst wird.
 - Die Tabs `SE`, `NLBE` und `UK` stehen nicht in `config/automation.config.json` →
   `sheet.tabs` und werden daher nicht gelesen.
+- `apps-script/Code.gs` ist nur die Quelle der Wahrheit. Der Fix wirkt erst, wenn der
+  Code im Script-Editor in Jeannines Google-Konto ersetzt und neu bereitgestellt wird.
