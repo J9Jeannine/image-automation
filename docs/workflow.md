@@ -218,17 +218,33 @@ viele wie im Kommentar-Thread stehen, kein fester Wert):
    Falls ja: direkt per curl herunterladen, fertig.
 2. Steht nur der `facebook.com/ads/library/?id=...`-Permalink da (noch keine
    fbcdn.net-Reply): versuchen, ihn per curl zu öffnen.
-3. **Bekannte Einschränkung:** `facebook.com` selbst ist in dieser Sandbox durch die
-   Netzwerk-Policy blockiert (403 vom Proxy) — das betrifft nur die Permalink-**Seite**.
-   Das dahinterliegende Bild-/Video-CDN (`scontent.*.fbcdn.net`) ist normal per curl
-   erreichbar (bestätigt: mehrere echte Downloads erfolgreich). Der Permalink lässt sich
-   in dieser Sandbox nur nicht zur fbcdn.net-URL auflösen, weil genau das ein Laden der
-   blockierten Seite erfordern würde.
-4. Schlägt Schritt 2 fehl: **den Nutzer aktiv fragen** (oder darauf hinweisen, dass er
-   direkt im Sheet-Kommentar antworten kann), ob er die direkte fbcdn.net-Bild-/Video-URL
-   zu diesem Permalink schicken kann (Browser: Rechtsklick auf die Anzeige →
-   "Bildadresse kopieren"), statt den Lauf stumm abzubrechen oder es wiederholt zu
-   versuchen.
+3. **Korrektur vom 2026-12-06 — der Permalink IST erreichbar, per Browser.**
+   Bis hierher stand an dieser Stelle, `facebook.com` sei durch die Netzwerk-Policy
+   blockiert. **Das war falsch und hat Jeannine monatelang unnötig Handarbeit gekostet.**
+   Gemessen: der Proxy baut die Verbindung auf (`200 Connection Established`), danach
+   antwortet **Facebook selbst** mit `403` und einer JavaScript-Challenge
+   (`fetch('/__rd_verify_…'); window.location.reload()`). Ein echter Browser löst sie und
+   bekommt die Seite. `curl` kann das nicht — von **jeder** IP, auch von einem
+   Privatanschluss. Es war nie eine Sperre dieser Sandbox.
+
+   Deshalb gilt: **nicht per `curl` aufgeben, sondern den Browser nehmen.**
+   ```
+   node agent/fetch_ad.js <ad_library_id> <zielordner>
+   ```
+   Das Skript benutzt das vorinstallierte Playwright-Chromium und zieht
+   `original_image_url` aus dem Quelltext — das unverkleinerte Original. Die im Browser
+   **sichtbaren** Bilder sind 600 × 600-Vorschauen (`stp=dst-jpg_s600x600_tt6` in der
+   URL); deren Signatur deckt den Größen-Parameter mit ab, `stp=` lässt sich also weder
+   streichen noch hochsetzen. Details: `agent/README.md`.
+
+   Das Laden schlägt gelegentlich fehl, obwohl die Ad existiert — bis zu drei Versuche,
+   dann melden. Dafür gibt es den Agenten `ad-bild-holer` (`.claude/agents/`): einen pro
+   Link, alle parallel.
+4. Erst wenn auch der Browser-Weg nach drei Versuchen scheitert: **den Nutzer aktiv
+   fragen** (oder darauf hinweisen, dass er direkt im Sheet-Kommentar antworten kann),
+   ob er die direkte fbcdn.net-Bild-/Video-URL zu diesem Permalink schicken kann
+   (Browser: Rechtsklick auf die Anzeige → "Bildadresse kopieren"). Das ist jetzt der
+   Ausnahmefall, nicht mehr der Normalfall — vorher wurde hier **immer** gefragt.
 5. **Dedup-Check:** Vor jeder Higgsfield-Generierung den MD5/Hash der heruntergeladenen
    Ad-Bilder innerhalb derselben Zeile vergleichen. Sind zwei Ad-Links bildidentisch
    (kommt vor — Meta zeigt dieselbe Creative unter mehreren Ad-IDs), nur einmal

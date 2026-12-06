@@ -90,6 +90,34 @@ def rename(file_id, new_name):
     return r
 
 
+def find(parent, name):
+    """Unterordner suchen, ohne ihn anzulegen. Gibt None zurueck, wenn er fehlt."""
+    ex = find_child(parent, name)
+    return {"id": ex["id"]} if ex else None
+
+
+def children(folder_id):
+    """Alle Unterordner eines Ordners, neueste zuerst (Tagesordner heissen YYYY-MM-DD ...)."""
+    q = (f"'{folder_id}' in parents and trashed = false "
+         "and mimeType = 'application/vnd.google-apps.folder'")
+    u = ("https://www.googleapis.com/drive/v3/files?q=" + urllib.parse.quote(q)
+         + "&fields=files(id,name)&supportsAllDrives=true")
+    _, r = api(u)
+    return sorted(r.get("files", []), key=lambda x: x["name"], reverse=True)
+
+
+def get(file_id, dest):
+    """Datei herunterladen. Fuer Bilder und fuer locked_strings.md."""
+    req = urllib.request.Request(
+        "https://www.googleapis.com/drive/v3/files/%s?alt=media&supportsAllDrives=true"
+        % file_id, headers={"Authorization": "Bearer " + tok()})
+    with urllib.request.urlopen(req, timeout=180) as r:
+        data = r.read()
+    with open(dest, "wb") as f:
+        f.write(data)
+    return {"file": dest, "bytes": len(data)}
+
+
 def listing(folder_id):
     q = f"'{folder_id}' in parents and trashed = false"
     u = ("https://www.googleapis.com/drive/v3/files?q=" + urllib.parse.quote(q)
@@ -101,5 +129,6 @@ def listing(folder_id):
 if __name__ == "__main__":
     cmd, args = sys.argv[1], sys.argv[2:]
     out = {"folder": folder, "upload": upload, "rename": rename,
-           "list": listing}[cmd](*args)
+           "list": listing, "find": find, "children": children,
+           "get": get}[cmd](*args)
     print(json.dumps(out, ensure_ascii=False, indent=2))
