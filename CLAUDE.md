@@ -205,9 +205,18 @@ nach rechts verschoben**. `D`, `G` und `J` stimmen mit den anderen Tabs überein
 Fallback. Hilfsfunktion: `agent/gsheets.py` → `ad_links_column(tab)`.
 
 Belegt am 2026-12-06 durch Auslesen von `A1:Q2` und der HYPERLINK-Formeln aller vier
-Markt-Tabs. Folge des alten Fehlers: die Routine hat in `ZA` nie einen Ad-Link gefunden
-(27 Zeilen mit Links blieben unsichtbar), und `fillFunnelSheet()` hat `claude` in die
-Quell-Spalte `ZA!N` geschrieben (steht noch in `ZA!N10`). Beides korrigiert.
+Markt-Tabs. Folge des alten Fehlers: die Routine hat in `ZA` nie einen Ad-Link gefunden —
+**26 ZA-Zeilen** tragen etwas in `N`, davon **21 einen Drive-/Ad-Hyperlink**, und alle
+waren für die Routine unsichtbar, weil sie in `M` suchte. Korrigiert.
+
+**Nicht verwechselt werden darf das mit dem Rückschreiben.** Die Datei
+`apps-script/Code.gs` im Repo schrieb bis zum 2026-12-06 für jeden Tab `L`/`N`/`O`/`P`
+und war damit für `ZA` falsch. Die in Jeannines Konto **bereitgestellte** Version hatte
+diesen Fehler offenbar nicht: in `ZA` stehen `claude` in `O` und `in progress` in `Q`,
+beides Signatur-Strings von `fillFunnelSheet()` und beide in den ZA-richtigen Spalten
+(Zeilen 17–38). Veraltet war also die Repo-Datei, nicht die Bereitstellung. Sie ist
+jetzt angeglichen, **aber nicht ungeprüft in den Script-Editor kopieren** — der dort
+stehende Code kann Änderungen enthalten, die es im Repo nicht gibt.
 
 **Zweiter regulärer Weg in der Ad-Link-Spalte: ein Drive-Ordner-Link als Zellwert.** Steht in M
 kein Kommentar-Thread, aber ein Link auf einen Drive-Ordner, sind die Bilder in diesem

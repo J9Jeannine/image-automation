@@ -92,13 +92,26 @@ Die Spalte wird deshalb nirgends mehr fest als `M` angenommen:
 - `apps-script/Code.gs` → `COLS` pro Tab
 
 Gefunden hat das keine Vermutung, sondern `A1:Q2` plus die HYPERLINK-Formeln aller vier
-Tabs. Folge des alten Fehlers: 27 ZA-Zeilen mit Ad-Links waren für die Routine unsichtbar,
-und `fillFunnelSheet()` schrieb `claude` in die Quell-Spalte `ZA!N` (steht noch in `ZA!N10`
-— eine Zelle, die Jeannine von Hand leeren müsste).
+Tabs. Folge des Lese-Fehlers: 26 ZA-Zeilen tragen etwas in `N`, davon 21 einen Drive-/
+Ad-Hyperlink — alle für die Routine unsichtbar, weil sie in `M` suchte.
+
+### Das Rückschreiben war dagegen nicht kaputt
+
+Die Repo-Datei `apps-script/Code.gs` schrieb für jeden Tab `L`/`N`/`O`/`P`, für `ZA` also
+falsch. Die **bereitgestellte** Version im Google-Konto hatte diesen Fehler offenbar
+nicht: `claude` steht in `ZA!O`, `in progress` in `ZA!Q` — Signatur-Strings von
+`fillFunnelSheet()`, beide in den ZA-richtigen Spalten (Zeilen 17–38). Veraltet war die
+Repo-Datei. Sie ist angeglichen, aber **nicht ungeprüft in den Script-Editor kopieren.**
+
+`ZA!N10` enthielt ein einzelnes `claude` unklarer Herkunft in der Quell-Spalte; am
+2026-12-06 geleert, sonst nichts verändert. Die Datums-Dubletten in `ZA!L3:L16`
+(dasselbe Datum wie in `M`) sind Reste aus einem früheren Zustand und bleiben
+unangetastet, weil `L` in `ZA` ohnehin unbenutzt ist.
 
 ## Was offen ist
 
 - Die Tabs `SE`, `NLBE` und `UK` stehen nicht in `config/automation.config.json` →
   `sheet.tabs` und werden daher nicht gelesen.
-- `apps-script/Code.gs` ist nur die Quelle der Wahrheit. Der Fix wirkt erst, wenn der
-  Code im Script-Editor in Jeannines Google-Konto ersetzt und neu bereitgestellt wird.
+- Ob `apps-script/Code.gs` jetzt wirklich dem bereitgestellten Code entspricht, ist
+  **nicht** geprüft. Dafür müsste der Code aus dem Script-Editor einmal hierher kopiert
+  und verglichen werden. Bis dahin ist die Datei nur die beste bekannte Annäherung.

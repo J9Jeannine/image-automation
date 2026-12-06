@@ -16,14 +16,19 @@ const MARKETS = {
 // Zielspalten PRO TAB -- nicht fuer alle gleich.
 //
 // Der ZA-Tab hat eine Spalte MEHR als die anderen (K = "SKU/ EUR Price"), deshalb ist
-// dort ab L alles um eins nach rechts verschoben. Vorher schrieb dieses Script fuer
-// JEDEN Tab L/N/O/P. In ZA landete damit
-//   - der Bearbeiter "claude" in Spalte N, also mitten in "Competitor Ad Link/Drive Link"
-//     (nachweisbar in ZA!N10), und
-//   - der Ordner-Link in O ("Link to Videos /Images") statt in P.
-// Belegt am 2026-12-06 durch Auslesen von A1:Q2 und der HYPERLINK-Formeln aller vier Tabs:
-// in FI/FRCA/'NL/BE new' tragen die Ordner-Links das Label unseres Produktnamens in O,
-// in ZA in P. Spiegelbild von config/automation.config.json -> sheet.tabs.<tab>.writeback_columns.
+// dort ab L alles um eins nach rechts verschoben. Belegt am 2026-12-06 durch Auslesen von
+// A1:Q2 und der HYPERLINK-Formeln aller vier Markt-Tabs: in FI/FRCA/'NL/BE new' tragen die
+// Ordner-Links das Label unseres Produktnamens in O, in ZA in P.
+//
+// ACHTUNG, DRIFT: diese Datei schrieb bis zum 2026-12-06 fuer JEDEN Tab L/N/O/P, war fuer
+// ZA also falsch. Die im Google-Konto BEREITGESTELLTE Version hatte diesen Fehler
+// offenbar nicht: in ZA stehen "claude" in O und "in progress" in Q -- beides Signatur-
+// Strings genau dieser Funktion, und beide in den ZA-richtigen Spalten (Zeilen 17-38).
+// Also war die Repo-Datei veraltet, nicht die Bereitstellung. Wer diese Datei in den
+// Script-Editor kopiert, muss vorher den dort stehenden Code vergleichen, sonst gehen
+// Aenderungen verloren, die nur dort existieren.
+//
+// Spiegelbild von config/automation.config.json -> sheet.tabs.<tab>.writeback_columns.
 const COLS = {
   FI:          { date: 'L', editor: 'N', folder: 'O', status: 'P' },
   FRCA:        { date: 'L', editor: 'N', folder: 'O', status: 'P' },
