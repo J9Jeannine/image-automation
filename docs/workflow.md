@@ -134,6 +134,44 @@ Datenquelle ist **kein** freies Ad-Library-Suchergebnis, sondern das bestehende
    - Diese Sperre ist pro Zeile, nicht global — andere Zeilen im selben Lauf sind davon
      unberührt.
 
+   **Dafür gibt es Code — nicht von Hand machen.** Bis zum 2026-12-07 stand diese Regel
+   nur als Prosa hier und es gab nirgends eine Zeile Code dazu (`grep -rn row_locks`
+   über alle `.py`/`.js`/`.sh`: nichts). Eine Regel, die jeder Lauf von Hand befolgen
+   soll, befolgt irgendwann keiner. Jetzt:
+
+   ```bash
+   python3 scripts/row_lock.py acquire <state_ordner_id> "<MARKT>!<zeile>"
+   ```
+
+   **Exit-Code auswerten, er ist die eigentliche Antwort:**
+   - `0` — Sperre gehört dir, weiter mit Schritt 3.
+   - `2` — andere Session hält die Zeile. **Diese Zeile überspringen, nichts
+     generieren.** Das Skript liefert im Feld `bericht` den fertigen Satz für
+     Schritt 8.
+   - `1` — Fehler (Drive nicht erreichbar, `row_locks.json` kaputt). Auch dann
+     **nicht generieren**.
+
+   Nach Abschluss der Zeile, in jedem Fall:
+
+   ```bash
+   python3 scripts/row_lock.py release <state_ordner_id> "<MARKT>!<zeile>"
+   ```
+
+   Was das Skript selbst absichert, damit es nicht umgangen werden muss:
+   - Es gibt **nur die eigene** Sperre frei. Eine fremde, frische Sperre bleibt stehen
+     (Exit 2) — sonst räumt ein Lauf beim Aufräumen die Sperre des anderen weg.
+     Abgelaufene Sperren darf jeder entfernen, dafür ist die TTL da.
+   - Es liest nach dem Schreiben zurück. Schreiben zwei Sessions gleichzeitig, merkt
+     der Verlierer es (Exit 2) statt still mitzurendern.
+   - Die Session-Kennung ist **nicht** der Hostname: der ist hier in jedem Container
+     `vm`, zwei Sessions hätten also dieselbe und würden sich durchlassen.
+   - `_comment` und `_last_release` in der Datei sind Prosa, keine Sperren; sie bleiben
+     beim Schreiben unangetastet.
+   - Ist `row_locks.json` kein gültiges JSON, bricht es ab und überschreibt nichts.
+
+   Stand der Sperren ansehen (nur lesen):
+   `python3 scripts/row_lock.py show <state_ordner_id>`
+
 2b. **Resume — nur Fehlendes oder als falsch Markiertes generieren, niemals die ganze
    Zeile neu.** Grund: bricht ein Lauf mitten in einer Zeile ab (Credits alle,
    Absturz, Fehler), soll der nächste Lauf nicht bereits fertige, korrekte Bilder ein

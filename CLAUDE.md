@@ -176,6 +176,24 @@ Jede Session sperrt eine Zeile vor der Generierung über
 `State/row_locks.json` (30-Minuten-TTL) und gibt sie danach wieder frei. Siehe
 `docs/workflow.md` Schritt 2a. Verpflichtend, kein Sonderfall.
 
+**Seit dem 2026-12-07 gibt es dafür Code — nicht mehr von Hand:**
+
+```bash
+python3 scripts/row_lock.py acquire <state_ordner_id> "<MARKT>!<zeile>"   # vor dem Rendern
+python3 scripts/row_lock.py release <state_ordner_id> "<MARKT>!<zeile>"   # danach, immer
+```
+
+Der **Exit-Code ist die Antwort**: `0` = Sperre gehört dir, weiter. `2` = andere Session
+hält die Zeile, **überspringen und nichts generieren** (das Skript liefert den Satz für
+den Bericht im Feld `bericht`). `1` = Fehler, auch dann **nicht generieren**.
+Schlüsselform `FI!164`, für den Tab `Winning Products` `WP-FI!87`.
+
+Vorher stand die Regel nur als Prosa in `docs/workflow.md` und es gab keine Zeile Code
+dazu. Belegter Schaden ohne sie (`config/automation.config.json` → `concurrency_lock`):
+am 2026-08-28 liefen zwei Sessions auf derselben Zeile (Dermaflex FI), die Ordner
+`Dermaflex` und `dernaflex2` entstanden gleichzeitig, 12 Bilder wurden doppelt gerendert
+und wieder verworfen.
+
 ## 3a. Resume — nach Abbruch nur Fehlendes nachholen
 
 Bricht ein Lauf mitten in einer Zeile ab (Credits alle, Absturz, Fehler), generiert der
