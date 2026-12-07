@@ -31,9 +31,36 @@ RW = ["https://www.googleapis.com/auth/spreadsheets"]
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def tabs():
+def _cfg():
     with open(os.path.join(REPO, "config", "automation.config.json")) as f:
-        return json.load(f)["sheet"]["tabs"]
+        return json.load(f)["sheet"]
+
+
+def tabs():
+    return _cfg()["tabs"]
+
+
+def import_tabs():
+    """Die Tabs, in die der Import schreiben darf -- NICHT alle aus sheet.tabs.
+
+    Vorgabe von Jeannine: importiert wird nur in die Markt-Tabs, die im Funnel Sheet
+    VOR dem Tab "Winning Products" stehen. Am 2026-12-07 ausgelesen sind das genau
+    FI (Position 0) und ZA (1); "Winning Products" steht auf 2, danach kommen
+    "NL/BE new", FRCA, SE, UK, NLBE, "Relaunch Jan", "Black Friday", Iterations.
+    SE und UK werden also nie importiert.
+
+    sheet.tabs ist eine andere Liste: die der BILD-Routine (Uebersetzen), die weiterhin
+    FI, FRCA, ZA und "NL/BE new" umfasst. Die beiden nicht angleichen.
+    """
+    c = _cfg()
+    it = c.get("import_tabs")
+    if not it:
+        raise SystemExit("sheet.import_tabs fehlt in config/automation.config.json. "
+                         "Nicht auf sheet.tabs ausweichen -- das sind mehr Tabs.")
+    fehlt = [t for t in it if t not in c["tabs"]]
+    if fehlt:
+        raise SystemExit("import_tabs nennt Tabs ohne Eintrag in sheet.tabs: %s" % fehlt)
+    return it
 
 
 def norm(u):
@@ -101,9 +128,10 @@ def ad_links_column(tab):
 
 
 def funnel():
+    """Funnel-Zeilen fuer den IMPORT -- nur die Tabs vor "Winning Products"."""
     tok, _ = gauth.get_token(RO)
     out = []
-    for tab in tabs():
+    for tab in import_tabs():
         col = ad_links_column(tab)
         last = max("M", col)                      # bis mindestens Spalte M lesen
         rows = values(tok, FUNNEL, a1(tab, "A1:%s1000" % last))
@@ -128,7 +156,13 @@ def write_m(tab, row, folder_id, label):
     """Ad-Link-Spalte dieses Tabs im Format der Zeilen darueber: ein HYPERLINK.
 
     Spalte kommt aus ad_links_column(tab) -- in ZA ist das N, nicht M.
+    Geschrieben wird nur in die Import-Tabs; ein anderer Tab wird abgewiesen.
     """
+    if tab not in import_tabs():
+        raise SystemExit(
+            "Tab %r ist kein Import-Tab. Erlaubt sind nur %s -- die Tabs vor "
+            "'Winning Products'. Vorgabe von Jeannine; siehe sheet.import_tabs_regel."
+            % (tab, import_tabs()))
     tok, _ = gauth.get_token(RW)
     if '"' in label:
         raise SystemExit("Anfuehrungszeichen im Namen -- Formel waere kaputt")

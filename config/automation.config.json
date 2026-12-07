@@ -104,7 +104,12 @@
       "sprachregeln": "Es gelten dieselben blockierenden Sprachregeln wie sonst (CLAUDE.md Regel 1, docs/language-rules.md) -- mit dem Markt aus Spalte A. Angelegt sind 4.1 FRCA, 4.2 FI, 4.3 NLBE, 4.4 ZA. Hat ein Markt KEINEN eigenen Abschnitt 4.x (z. B. SE, UK), wird fuer die Zeile NICHT generiert: Zeile ueberspringen und im Bericht vermerken, dass der Markt-Abschnitt fehlt.",
       "textlose_ads": "Zeigt eine Quell-Ad weder Text noch Produkt (reine Illustration, Foto, MRT, Selfie), gibt es nichts zu uebersetzen: die Datei unveraendert uebernehmen und NICHT neu rendern. Ein Neurender erzeugt ein anderes Motiv und waere eine Variante statt einer Uebersetzung -- unzulaessig und verbrannte Credits. Im Bericht als 'unveraendert uebernommen' ausweisen.",
       "ablauf": "Vollstaendiger Ablauf: docs/workflow.md Anhang A."
-    }
+    },
+    "import_tabs": [
+      "FI",
+      "ZA"
+    ],
+    "import_tabs_regel": "NUR fuer den Konkurrenz-Bild-IMPORT (Routine 'COMPETITOR ADS - J9 Success Sheet', agent/gsheets.py, Agent zeilen-matcher). Vorgabe von Jeannine: importiert wird ausschliesslich in die Markt-Tabs, die im Funnel Sheet VOR dem Tab 'Winning Products' stehen. Tab-Reihenfolge am 2026-12-07 ausgelesen: 0 FI, 1 ZA, 2 Winning Products, 3 'NL/BE new', 4 FRCA, 5 SE, 6 UK, 7 NLBE, 8 'Relaunch Jan', 9 'Black Friday', 10 Iterations. Vor dem Schnitt liegen also nur FI und ZA. SE, UK, NLBE, 'Relaunch Jan', 'Black Friday' und Iterations werden NIE importiert, auch nicht auf Zuruf -- wer sie braucht, fragt Jeannine. NICHT verwechseln mit sheet.tabs: das ist die Liste der BILD-Routine (Uebersetzen) und umfasst weiterhin FI, FRCA, ZA und 'NL/BE new'. Die beiden Listen sind verschieden und duerfen nicht angeglichen werden."
   },
   "product_image_source": {
     "mode": "competitor_funnel_photo_once_per_row",

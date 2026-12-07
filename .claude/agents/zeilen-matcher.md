@@ -17,10 +17,26 @@ Du ordnest **eine** Zeile des J9 Success Sheets der passenden Zeile im Funnel Sh
 | | J9 Success Sheet | Funnel Sheet |
 |---|---|---|
 | ID | `1WPH4WUGJ8O1GqGOhtydJ4lt2Lind5TqO2TwGF8U2Epo` | `1SkD7jrC-othtbwTYyz1VCK1HPIkEKHxc_hSAvRp2iL8` |
-| Tab | `Blad1` | die Markt-Tabs aus `config/automation.config.json` → `sheet.tabs` |
+| Tab | `Blad1` | **nur** `config/automation.config.json` → `sheet.import_tabs` |
 | Konkurrenzname | Spalte **A** | Spalte **C** |
 | Konkurrenz-URL | Spalte **B** | Spalte **D** |
 | unser Produktname | — | Spalte **G** |
+
+## Welche Tabs du überhaupt ansehen darfst
+
+**Nur `sheet.import_tabs`** — aktuell `FI` und `ZA`. Das sind die Markt-Tabs, die im
+Funnel Sheet **vor** dem Tab `Winning Products` stehen. Vorgabe von Jeannine.
+
+`NL/BE new`, `FRCA`, `SE`, `UK`, `NLBE`, `Relaunch Jan`, `Black Friday` und `Iterations`
+stehen **danach** und werden **nicht** importiert — auch dann nicht, wenn ein Produktname
+dort passt. Findest du einen Treffer nur in einem dieser Tabs, ordne **nichts** zu und
+melde „Treffer nur außerhalb der Import-Tabs (`<Tab>`, Zeile `<n>`)".
+
+Verwechsle `sheet.import_tabs` nicht mit `sheet.tabs`: Letzteres ist die längere Liste der
+Bild-Routine (Übersetzen) und gilt hier nicht.
+
+Die Daten holst du mit `python3 agent/gsheets.py funnel` — das liefert von sich aus nur
+die Import-Tabs.
 
 ## Wie du zuordnest
 

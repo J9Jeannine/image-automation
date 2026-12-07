@@ -108,10 +108,66 @@ Repo-Datei. Sie ist angeglichen, aber **nicht ungeprüft in den Script-Editor ko
 (dasselbe Datum wie in `M`) sind Reste aus einem früheren Zustand und bleiben
 unangetastet, weil `L` in `ZA` ohnehin unbenutzt ist.
 
+## In welche Tabs importiert wird — nur die vor „Winning Products"
+
+Vorgabe von Jeannine. Tab-Reihenfolge im Funnel Sheet, am 2026-12-07 ausgelesen:
+
+```
+0  FI                 <- Import
+1  ZA                 <- Import
+2  Winning Products   <- Schnitt
+3  NL/BE new
+4  FRCA
+5  SE
+6  UK
+7  NLBE
+8  Relaunch Jan
+9  Black Friday
+10 Iterations
+```
+
+Importiert wird also **nur in `FI` und `ZA`**. Steht in `config/automation.config.json` →
+`sheet.import_tabs`; `agent/gsheets.py` → `funnel()` liefert nur diese, und `write_m()`
+weist jeden anderen Tab ab. `SE` und `UK` nie.
+
+Nicht mit `sheet.tabs` verwechseln — das ist die Liste der Bild-Routine (Übersetzen) und
+umfasst weiterhin `FI`, `FRCA`, `ZA` und `NL/BE new`.
+
+## fetch_ad.js — was am 2026-12-07 wirklich kaputt war
+
+Drei verschiedene Fehler, alle gemessen, nicht vermutet:
+
+1. **Die Ad-Daten stehen nicht im ersten HTML.** Die Seite holt sie nach. Das alte Skript
+   wartete fest (8 s + networkidle + 2 s) und meldete danach „Ad entfernt". Jetzt wird
+   gewartet, **bis** `original_image_url` da ist, bis zu 120 s.
+2. **`page.content()` wirft**, solange die Seite navigiert („Unable to retrieve content
+   because the page is navigating"). Diese Ausnahme riss den ganzen Lauf ab und sah
+   ebenfalls wie „Ad entfernt" aus. Wird jetzt pro Runde abgefangen.
+3. **`active_status=all` ist Pflicht.** Ohne den Parameter filtert die Werbebibliothek auf
+   „nur aktive Anzeigen"; bei einer ausgelaufenen Ad steht dann
+   *„Geen van de advertenties voldoen aan je zoekcriteria"* auf der Seite und die
+   Bilddaten kommen nicht mit — obwohl die Detail-Karte mit ID, Laufzeit und
+   „Niet-actief" sichtbar ist.
+
+Dazu eine **neue Gefahr, die der Parameter mitbringt**: mit `active_status=all` rendert
+`?id=<ID>` manchmal die **Trefferliste des ganzen Werbekontos** statt der einen Ad.
+Gemessen: ID `1104220775905990` lieferte so **29 Bilder**, die alle als Quell-Ads dieses
+einen Produkts in Drive gelandet wären. Deshalb bricht das Skript ab, sobald mehr als
+**10** verschiedene Bilder auf der Seite stehen, und lädt nichts herunter.
+
+### Was noch NICHT gelöst ist
+
+Mehrere IDs liefern auch nach 120 s nichts (`1690716285825361`, `2255698348626243`,
+`2190983491771299`, `1106374598981037`) — und zwar reproduzierbar, obwohl dieselben IDs
+am 2026-12-06 funktioniert haben. Andere IDs liefern sofort nach 2 s das Original in
+voller Auflösung (`3413000482422825` → 1528 × 2048 px, besteht `check_image_size.py`).
+Woran der Unterschied liegt, ist offen. Die Routine muss damit rechnen, dass ein Teil der
+Links nicht geholt werden kann, und das im Bericht nennen statt zu behaupten, es sei
+erledigt.
+
 ## Was offen ist
 
-- Die Tabs `SE`, `NLBE` und `UK` stehen nicht in `config/automation.config.json` →
-  `sheet.tabs` und werden daher nicht gelesen.
 - Ob `apps-script/Code.gs` jetzt wirklich dem bereitgestellten Code entspricht, ist
   **nicht** geprüft. Dafür müsste der Code aus dem Script-Editor einmal hierher kopiert
   und verglichen werden. Bis dahin ist die Datei nur die beste bekannte Annäherung.
+- Warum ein Teil der Ad-IDs keine Mediendaten liefert (siehe oben).
