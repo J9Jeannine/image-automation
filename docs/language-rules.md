@@ -81,6 +81,57 @@ Diese Regel ist unabhängig von Abschnitt 4 (Marktspezifikation). Ein neuer Mark
 ab dem ersten Lauf, auch bevor jemand die marktspezifische Verbotsliste in Abschnitt 6
 ergänzt hat.
 
+## 1b. Textlose Quell-Ads — die einzige Ausnahme, und sie muss erklärt werden
+
+Zeigt eine Quell-Ad **überhaupt keinen** On-Image-Text — reine Lifestyle- oder
+Produktaufnahme, kein Wort im Bild, auch nicht auf Verpackung, Etikett, Preisschild
+oder Hintergrundschild — dann gibt es nichts zu übersetzen und deshalb auch keinen
+LOCKED STRING. Die fehlende `locked_strings.md` ist dann **richtig**.
+
+**Das Problem war bisher, dass man das nicht sehen konnte.** „Es gibt keinen Text"
+und „jemand hat die Datei vergessen" sahen im State-Ordner gleich aus: beide Male
+lag dort nichts. Am 2026-12-07 hat der Bild-Prüfer Minnax FI deshalb als
+§1.5-Verstoß gemeldet — drei Bilder gerendert, keine `Minnax_FI_locked_strings.md`.
+Nachgesehen waren alle sieben Quell-Ads tatsächlich textlos und die Meldung falsch.
+Ein Fehlalarm, der sich jeden Tag wiederholt hätte.
+
+**Deshalb wird Textlosigkeit ab jetzt erklärt, nicht erschlossen.** Wer ein Produkt
+ohne LOCKED STRING liefert, legt im State-Ordner eine Datei
+`<Produkt>_<Markt>_TEXTLOS.md` an:
+
+```
+# TEXTLOS-NACHWEIS
+
+PRODUKT: Minnax
+MARKT: FI
+GEPRUEFT-VON: <wer hat die Bilder angesehen, wann>
+
+<ein Satz, warum es keinen Text gibt>
+
+QUELL-AD 1: kein On-Image-Text
+QUELL-AD 2: kein On-Image-Text
+...
+```
+
+**Jede** Quell-Ad bekommt eine eigene Zeile. Eine Sammelaussage „alle textlos"
+genügt nicht — sonst ist nicht belegt, dass wirklich jede angesehen wurde. Geprüft
+wird mechanisch, vor dem Rendern, mit demselben Skript wie der LOCKED STRING:
+
+```bash
+python3 scripts/check_locked_string.py <MARKT> --textlos State/<Produkt>_<Markt>_TEXTLOS.md
+```
+
+Exit 0 = die fehlende `locked_strings.md` ist freigegeben. Exit 1 = **nicht rendern**.
+
+**Ohne diese Datei bleibt die fehlende `locked_strings.md` ein Befund**, genau wie
+bisher. Die Ausnahme greift nur, wenn sie vorher aufgeschrieben wurde — nicht, wenn
+sie hinterher behauptet wird.
+
+**Für den Bild-Prüfer** heißt das: findet er weder `locked_strings.md` noch
+`<Produkt>_<Markt>_TEXTLOS.md`, ist das ein Befund. Findet er den Textlos-Nachweis,
+prüft er trotzdem nach, ob das gelieferte Bild wirklich textlos ist — steht ein Wort
+im Bild, ist der Nachweis falsch und es ist erst recht ein Befund.
+
 ## 2. Quelltext wird nie durchgereicht
 
 Die Quell-Anzeige ist **ausschließlich** Referenz für Layout, Bildaufbau, Farbe,

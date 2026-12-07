@@ -55,6 +55,18 @@ Zielvarianten:
    mit Exit-Code 0 durchlaufen sein, und in der `locked_strings.md` muss pro Textelement eine
    `FREIGABE 4.x(A):`-Zeile stehen (4.1 FRCA, 4.3 NLBE, 4.4 ZA). Exit 1 oder fehlender
    Block = **nicht rendern**.
+
+   **Einzige Ausnahme: textlose Quell-Ads.** Zeigt die Quelle überhaupt kein Wort im Bild,
+   gibt es nichts zu übersetzen und deshalb keinen LOCKED STRING. Dann — und nur dann —
+   tritt an die Stelle der `locked_strings.md` eine Datei `<Produkt>_<Markt>_TEXTLOS.md`
+   im State-Ordner, mit einer eigenen Zeile `QUELL-AD <n>: kein On-Image-Text` **pro**
+   Quell-Ad, geprüft mit
+   `python3 scripts/check_locked_string.py <MARKT> --textlos <datei>`.
+   **Ohne diese Datei bleibt die fehlende `locked_strings.md` ein Befund.** Die Ausnahme
+   gilt nur, wenn sie vorher aufgeschrieben wurde, nie wenn sie hinterher behauptet wird.
+   Grund: am 2026-12-07 hat der Bild-Prüfer Minnax FI als §1.5-Verstoß gemeldet, weil
+   „kein Text vorhanden" und „Datei vergessen" im State-Ordner gleich aussahen — beide
+   Male lag dort nichts. Vollständige Regel: `docs/language-rules.md` Abschnitt 1b.
    Vollständige Regel: `docs/language-rules.md` Abschnitt 4a.
    Der Grund: die QA in Abschnitt 5 vergleicht das Bild mit dem LOCKED STRING und kann
    deshalb nie finden, dass der LOCKED STRING selbst schon Frankreich-Französisch war.

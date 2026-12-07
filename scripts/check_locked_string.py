@@ -9,6 +9,9 @@ Aufruf:
     python3 scripts/check_locked_string.py ZA   <datei>
     echo "Dis adieu!" | python3 scripts/check_locked_string.py FRCA -
 
+Sonderfall textlose Quell-Ads (kein On-Image-Text, also kein LOCKED STRING):
+    python3 scripts/check_locked_string.py FI --textlos <Produkt>_<Markt>_TEXTLOS.md
+
 Exit 0 = freigegeben. Exit 1 = BLOCKIERT, nicht rendern.
 
 Prueft nur das mechanisch Entscheidbare. Register und Idiomatik kann dieses
@@ -228,7 +231,58 @@ def pruefe_za(text):
     return err, warn
 
 
+# --- Sonderfall: textlose Quell-Ads ------------------------------------
+#
+# Zeigt die Quelle ueberhaupt keinen On-Image-Text, gibt es nichts zu
+# uebersetzen und deshalb auch keinen LOCKED STRING. Frueher hiess das: gar
+# keine Datei im State-Ordner. Das ist von "hat jemand vergessen" nicht zu
+# unterscheiden - am 2026-12-07 hat der Bild-Pruefer Minnax FI genau deshalb
+# faelschlich als 1.5-Verstoss gemeldet.
+#
+# Deshalb muss die Textlosigkeit ab jetzt ERKLAERT werden, in einer Datei
+# <Produkt>_<Markt>_TEXTLOS.md im State-Ordner. Fehlt sie, bleibt die fehlende
+# locked_strings.md ein Befund - wie bisher.
+
+TEXTLOS_PFLICHT = ('TEXTLOS-NACHWEIS', 'PRODUKT:', 'MARKT:', 'GEPRUEFT-VON:')
+QUELL_AD = re.compile(r'^QUELL-AD\s+(\S+)\s*:\s*kein On-Image-Text\s*$',
+                      re.M | re.I)
+
+
+def pruefe_textlos(markt, text):
+    err = []
+    for pflicht in TEXTLOS_PFLICHT:
+        if pflicht not in text:
+            err.append(f"Zeile '{pflicht}' fehlt im Textlos-Nachweis.")
+    ads = QUELL_AD.findall(text)
+    if not ads:
+        err.append("Keine einzige Zeile 'QUELL-AD <n>: kein On-Image-Text'. "
+                   "Jede Quell-Ad wird einzeln aufgefuehrt, sonst ist nicht "
+                   "belegt, dass ALLE textlos sind.")
+    m = re.search(r'^MARKT:\s*(\S+)\s*$', text, re.M)
+    if m and m.group(1).upper() != markt:
+        err.append(f"MARKT: {m.group(1)} im Nachweis, aber geprueft wird {markt}.")
+    return err, ads
+
+
 def main():
+    # Sonderfall zuerst: textlose Quell-Ads, kein LOCKED STRING noetig.
+    if len(sys.argv) == 4 and sys.argv[2] == '--textlos':
+        markt = sys.argv[1].upper()
+        text = (sys.stdin.read() if sys.argv[3] == '-'
+                else open(sys.argv[3], encoding='utf-8').read())
+        err, ads = pruefe_textlos(markt, text)
+        if err:
+            print(f"\nBLOCKIERT — Textlos-Nachweis {markt} unvollstaendig. Nicht rendern.\n")
+            for e in err:
+                print(f"  FEHLER  {e}")
+            print("\nAufbau des Nachweises: docs/language-rules.md Abschnitt 1b.")
+            sys.exit(1)
+        print(f"OK — Textlos-Nachweis {markt} vollstaendig, {len(ads)} Quell-Ad(s) "
+              f"als textlos erklaert: {', '.join(ads)}.")
+        print("Es gibt keinen On-Image-Text und deshalb keinen LOCKED STRING. "
+              "Die fehlende locked_strings.md ist hier KEIN Befund.")
+        sys.exit(0)
+
     if len(sys.argv) != 3:
         print(__doc__); sys.exit(2)
     markt = sys.argv[1].upper()
