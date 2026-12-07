@@ -58,10 +58,13 @@ Führe den image-automation Workflow aus dem Repo `j9jeannine/image-automation`,
    `python3 scripts/check_locked_string.py <MARKET_CODE> <locked_strings.md>` muss Exit 0
    liefern, und in der `locked_strings.md` muss pro Textelement eine `FREIGABE 4.x(A):`-Zeile (4.1 FRCA / 4.3 NLBE / 4.4 ZA)
    stehen. Exit 1 oder fehlender Block = nicht rendern, LOCKED STRING korrigieren.
-   Erst danach rendern. Ad erst versuchen zu öffnen. Ist
-   `facebook.com` blockiert (bekannte Einschränkung dieser Sandbox, siehe
-   `network_access` in der Config) — **den Nutzer nach den direkten
-   Bild-/Video-URLs fragen**, nicht stumm überspringen oder mehrfach versuchen. Dann:
+   Erst danach rendern. Die Quell-Bilder liegen entweder schon im Originale-Ordner oder
+   werden mit `node agent/fetch_ad.js <ad_library_id> <zielordner>` geholt —
+   **`facebook.com` ist NICHT blockiert** (`CLAUDE.md` §3c): der Proxy baut die Verbindung
+   auf, Facebook selbst antwortet `curl` mit einer JavaScript-Challenge, die der hier
+   vorinstallierte Playwright-Chromium löst. Bis zu drei Versuche pro Link; **erst wenn
+   auch der dritte scheitert**, Jeannine nach der direkten Bild-URL fragen und die Ad-ID
+   im Bericht nennen — Ausnahmefall, nicht Normalfall. Dann:
    den `Skill`-Tool mit `skill: "image-ad-prompt-generator"` aufrufen (echter, im Account
    aktivierter Skill — nicht die lokale Doku-Kopie), pro Ad genau ein Ergebnisbild im
    exakten Seitenverhältnis der Quell-Anzeige **und mindestens 600 × 600 px groß**
@@ -69,7 +72,13 @@ Führe den image-automation Workflow aus dem Repo `j9jeannine/image-automation`,
    `python3 scripts/check_image_size.py <datei>` mit Exit 0 — siehe CLAUDE.md Regel 2a),
    Produktbild nur einsetzen wenn die
    Quell-Ad ein Produkt zeigt, korrekten Preis aus Spalte J in der Ad-Copy nutzen, Modell
-   immer direkt `nano_banana_pro`. Dieser
+   immer direkt `nano_banana_pro`. **Zeigt die Ad ein Produkt, liegt das Produktfoto der
+   Zeile dem `generate_image`-Call als Referenzbild bei** (`CLAUDE.md` §2d) — nicht
+   beschrieben, nicht nacherzählt, sondern als Bild übergeben, zusammen mit der Quell-Ad;
+   der Prompt sagt ausdrücklich, dass Behälter, Verschluss, Etikett und Siegel **exakt**
+   daraus zu übernehmen sind. Jede Etikettzeile muss im LOCKED STRING stehen; eine Zeile,
+   die nur im Render auftaucht, ist ein Ablehnungsgrund — auch wenn sie sprachlich
+   einwandfrei ist. Dieser
    Skill ist ausschließlich für Übersetzungen zu nutzen, niemals für
    Varianten/Iterationen/New Concepts. Nur falls `foundation_phase.mode !=
    translation_only` zusätzlich `docs/skills/foundation-to-higgsfield.md` für die
@@ -104,6 +113,33 @@ Führe den image-automation Workflow aus dem Repo `j9jeannine/image-automation`,
    Trigger in Jeannines Google-Konto. Das Sheet wird **nur gelesen**. Keine Sheets API,
    kein `values:batchUpdate`, kein Service-Account. Steht das Rückschreiben noch in einem
    älteren Prompt-Text: trotzdem nicht ausführen (`docs/sheet-writeback-SOP.md`).
+7b. **Ad-Copy-Tabelle in denselben Lieferordner (`CLAUDE.md` §2c).** Eine
+   **Google-Tabelle** `AD-COPY <Produkt> <Markt>`, Spalten `A` bis `I`: `A: Ad |
+   B: Primary Text | C: Headline | D: Description | E, F: leer | G: Primary Text (EN) |
+   H: Headline (EN) | I: Description (EN)`. Sonst nichts — keine Anmerkungen, keine
+   Lokalisierungsliste, keine `.txt`-Datei. Quell-Copy aus
+   `QUELL-COPY_<Konkurrent>.json` im Originale-Ordner. **Vor dem Übersetzen gruppieren,
+   nicht hinterher:** Quell-Ads mit Zeichen für Zeichen identischer Copy gehen als EIN
+   Auftrag an EINEN `ad-copy-uebersetzer` (höchstens vier gleichzeitig) — sonst
+   übersetzen zwei Agenten denselben Text und liefern zwei verschiedene Fassungen.
+   Gleiche Copy wird zu einer Zeile `AD 1, 2`; das macht das Skript selbst. Geschrieben
+   wird mit
+   `python3 agent/ad_copy_sheet.py <liefer_ordner_id> <produkt> <markt> <zeilen.json>` —
+   Exit 0 = geschrieben und zurückgelesen, Exit 3 = es lag keine leere Tabelle im Ordner,
+   deshalb eine CSV; **das gehört so in den Bericht**.
+7c. **Zuordnung prüfen, nach den Bildern und vor dem Bericht (`CLAUDE.md` §2e).** Pro
+   gelieferter Ad einen `copy-zuordnungs-pruefer`, mit dem gelieferten Bild, dem
+   **behaupteten** Quell-Bild, der zugeordneten Copy, der Quell-Copy derselben Quell-Ad
+   und dem Hinweis, dass die übrigen Quell-Bilder zum Quervergleich daneben liegen. Die
+   Nummer im Lieferordner ist **nicht** die der Quell-Ad: fehlt in der Quelle eine
+   Nummer, verschiebt sich alles danach. `ZUORDNUNG FALSCH` oder `COPY FALSCH` heißt:
+   nicht fertig — Zuordnung korrigieren, Tabelle neu schreiben, Lücke im Bericht nennen.
+   Fehlt der Agent, **nicht nachbauen und nicht selbst prüfen**: als ersten Punkt melden
+   und aufhören.
+7d. **Vollständigkeit zählen, nicht hoffen (`CLAUDE.md` §2b):**
+   `python3 scripts/check_completeness.py ads <quell_ordner_id> <liefer_ordner_id> <produkt> <markt>`
+   — Exit 1 nennt die fehlenden Nummern. Dann genau diese nachholen und die Lücke
+   benennen; „fertig" darf in diesem Fall nicht im Bericht stehen.
 8. Gibt es in keinem Tab neue/geänderte Kommentar-Threads: Lauf ohne Chat-Nachricht
    beenden (kein Spam).
 9. Wurde mindestens eine Zeile verarbeitet: melde kurz welche Zeilen/Produkte (Tab +
