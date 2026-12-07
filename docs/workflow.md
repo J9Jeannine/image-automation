@@ -348,6 +348,31 @@ Für **jede einzelne Ad** aus Schritt 4 (nicht gebündelt):
      anpassen.
    - **Zeigt sie kein Produkt:** die Anzeige visuell unverändert lassen, nur den Text
      übersetzen.
+
+   **1a. Das Produktfoto liegt dem Call als BILD bei — blockierend (`CLAUDE.md` §2d).**
+   Vorgabe von Jeannine am 2026-12-07, nachdem sie den Lieferordner gesehen hat.
+   „Als Referenz einsetzen" heißt: die Datei geht als **Referenzbild** in denselben
+   `generate_image`-Call wie die Quell-Ad. Nicht beschrieben, nicht nacherzählt, nicht
+   aus dem Gedächtnis des Bildmodells. Der Prompt sagt zusätzlich wörtlich:
+
+   ```
+   The product container, its closure/cap, its label layout, every line of label text
+   and every seal or badge on the packaging must be copied EXACTLY from the product
+   reference image. Do not redesign the packaging. Do not invent label text.
+   ```
+
+   **Jede Zeile auf dem Etikett muss im LOCKED STRING stehen.** Eine Etikettzeile, die
+   nur im Render auftaucht, ist nach `CLAUDE.md` §1 Punkt 3 ein Ablehnungsgrund — auch
+   wenn sie sprachlich einwandfrei ist.
+
+   Belegter Schaden ohne diese Regel: am 2026-12-07 hatte im Lieferordner
+   `2026-12-07 - Venosia` das Produktfoto eine **Goldkappe** mit dem Etikett
+   „KOLLAGEENI-TUKI TYYNYLLE / Uudelleenrakennus suklaan voimalla" und vier Siegeln.
+   Ad 4 und Ad 7 zeigten eine **Silberkappe**, Ad 9 eine **schwarze geriffelte
+   Kunststoffkappe**, und Ad 7 trug die frei erfundenen Zeilen „6 tehokasta ainesosaa /
+   100 % luonnollinen / Optimaalinen koostumus". Vier von acht Ads, ein und dieselbe
+   Zeile, vier verschiedene Flaschen — weil das Produktfoto dem Call nicht beilag und
+   das Bildmodell sich das Produkt jedes Mal neu ausgedacht hat.
 2. Den `Skill`-Tool mit `skill: "image-ad-prompt-generator"` aufrufen (steht der
    ausführenden Session zur Verfügung, da der Trigger in die reguläre Chat-Session
    zurückspielt) und dabei übergeben: die eine Quell-Ad-Referenz, ggf. die
@@ -678,6 +703,57 @@ weggelassen, nichts vereinfacht, nichts umformuliert, nichts abgeschwächt. Der 
 genauso aggressiv wie im Original. Hält ein Agent eine Stelle für heikel, liefert er sie
 trotzdem und nennt sie unter `ANMERKUNGEN` — die Entscheidung trifft Jeannine.
 Vollständige Regel: [`.claude/agents/ad-copy-uebersetzer.md`](../.claude/agents/ad-copy-uebersetzer.md).
+
+## Schritt 7.4 — Zuordnung prüfen: gehört die Copy zur richtigen Ad? (BLOCKING)
+
+Vorgabe von Jeannine am 2026-12-07: *„bist du sicher, dass die Copy von den Ads gehört zu
+den richtigen Ads? Hast du abgeglichen von den Bildern, ob es wirklich die richtigen Ads
+sind? Mache einen Prüf-Agenten dafür."* Vollständige Regel: `CLAUDE.md` §2e.
+
+Läuft **nach** den Bildern und der Tabelle, **vor** dem Abschlussbericht. Erzeugt kein
+Bild und verbraucht keine Higgsfield-Credits.
+
+**Das Problem:** die Nummer im Lieferordner ist **nicht** die Nummer der Quell-Ad. Die
+Routine nummeriert fortlaufend über die Quell-Bilder, die es gibt — fehlt in der Quelle
+eine Nummer, verschieben sich alle folgenden. Am 2026-12-07 hatte Rectafix die
+Quell-Bilder 1–6 und 9–12; daraus wurde im Lieferordner 1–10, und `AD 7` dort ist
+Quell-Ad 9. Diese Verschiebung wurde bis dahin **aus einer Liste übernommen und nie am
+Bild nachgesehen**. Stimmt sie nicht, bekommt jede Ad ab der Lücke den Text einer
+anderen — und das fällt niemandem auf, weil beide Texte für sich sprachlich einwandfrei
+sind.
+
+**Ablauf**, pro gelieferter Ad ein Agent
+[`copy-zuordnungs-pruefer`](../.claude/agents/copy-zuordnungs-pruefer.md), höchstens vier
+gleichzeitig. Er bekommt:
+
+1. das **gelieferte Bild** (`<N>_<Produkt>_<Markt>`),
+2. das **behauptete Quell-Bild** (`<M>_<Konkurrent>_comp.jpg`),
+3. die dieser Ad zugeordnete **Copy** aus der Tabelle aus Schritt 7.3,
+4. die **Quell-Copy** derselben Quell-Ad aus `QUELL-COPY_<Konkurrent>.json`,
+5. den Hinweis, dass alle übrigen Quell-Bilder zum Quervergleich daneben liegen.
+
+Er vergleicht **Bildaufbau mit Bildaufbau** — nicht Text mit Text. Alle Ads einer Zeile
+bewerben dasselbe Produkt und reden über dieselbe Beschwerde; dass beide von Hämorrhoiden
+handeln, beweist nichts. Entscheidend sind Aufbau, Badges, Anordnung, Zahlen und
+Eigennamen.
+
+**Urteile:**
+
+| Urteil | Bedeutung |
+|---|---|
+| `ZUORDNUNG OK` | Bild und Quelle passen zusammen, Copy passt zur Quell-Copy |
+| `ZUORDNUNG FALSCH` | das Bild stammt aus einer anderen Quell-Ad → Zuordnung korrigieren, Tabelle mit `ad_copy_sheet.py` neu schreiben, Lücke im Bericht benennen |
+| `COPY FALSCH` | Bild stimmt, aber die Tabelle trägt den Text einer anderen Ad → Tabelle korrigieren |
+| `UNSICHER` | kommt **wörtlich** in den Abschlussbericht |
+
+Solange ein `ZUORDNUNG FALSCH` oder `COPY FALSCH` offen ist, darf **nicht** „fertig" im
+Bericht stehen.
+
+**Der Agent ist nie optional.** Fehlt er (`Agent type 'copy-zuordnungs-pruefer' not
+found`), wird er **nicht** nachgebaut, indem seine Definition in einen allgemeinen
+Auftrag kopiert wird, und es wird auch nicht selbst geprüft — der Lauf meldet das als
+ersten Punkt des Berichts und hört auf. Dieselbe Regel wie beim `bild-pruefer`: wer
+gerendert hat, liest im Bild, was er erwartet.
 
 ## Schritt 8 — Ablage & Abschluss
 
