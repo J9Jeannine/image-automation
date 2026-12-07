@@ -146,7 +146,19 @@ weiter, der LOCKED-STRING-Nachweis bleibt in `State/`.
   `pro_ad` (jede Ad ihre eigene Copy, Normalfall) oder `eine_fuer_alle` (eine Copy für
   alle Ads des Produkts). Jeannine sagt den Wunsch im Chat, er wird **dort** eingetragen
   und gepusht — ein Chat allein wirkt nicht, weil die Routine unbeaufsichtigt läuft und
-  nur das Repo liest.
+  nur das Repo liest. Dafür gibt es einen Befehl, damit der Satz im Chat genügt:
+
+  ```bash
+  python3 scripts/set_ad_copy_mode.py                      # zeigt, was gerade gilt
+  python3 scripts/set_ad_copy_mode.py eine_fuer_alle       # Standard für alles
+  python3 scripts/set_ad_copy_mode.py pro_ad --markt FI    # nur für einen Markt
+  python3 scripts/set_ad_copy_mode.py eine_fuer_alle --produkt Venosia
+  python3 scripts/set_ad_copy_mode.py --loeschen --produkt Venosia
+  ```
+
+  Das Skript ändert nur die Config und nennt danach den Push-Befehl. **Es committet
+  nicht selbst** — auf dem Branch, von dem die Routine liest, soll nichts ungeprüft
+  landen. Ohne Push bleibt der alte Modus gültig.
 
 **Übersetzt UND lokalisiert**, und zwar nur: Produktname, URL, Währung im Format des
 Zielmarkts, Maße, Länderbezug, Lieferversprechen. **Sonst wird nichts verändert** —
