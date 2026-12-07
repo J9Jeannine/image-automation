@@ -154,6 +154,39 @@ Deshalb, bei **jedem** `generate_image`-Call einer Ad (Schritt 5):
 wird er nicht nachgebaut und es wird auch nicht selbst geprüft — der Lauf meldet das als
 ersten Punkt und hört auf. Wer gerendert hat, liest im Bild, was er erwartet.
 
+## 2e. Zuordnung prüfen — gehört die Copy zur richtigen Ad? (blockierend)
+
+Vorgabe von Jeannine am 2026-12-07: *„bist du sicher, dass die Copy von den Ads gehört zu
+den richtigen Ads? Hast du abgeglichen von den Bildern, ob es wirklich die richtigen Ads
+sind? Mache einen Prüf-Agenten dafür."*
+
+Die Nummer im Lieferordner ist **nicht** die Nummer der Quell-Ad. Fehlt in der Quelle eine
+Nummer, verschiebt sich alles danach — bei Rectafix/Venosia gab es die Quell-Bilder 1–6
+und 9–12, daraus wurde im Lieferordner 1–10, und `AD 7` ist dort Quell-Ad 9. Diese
+Verschiebung wurde bisher **aus einer Liste übernommen und nie am Bild nachgesehen**.
+Stimmt sie nicht, bekommt jede Ad ab der Lücke den Text einer anderen — und das fällt
+niemandem auf, weil beide Texte für sich sprachlich einwandfrei sind.
+
+Deshalb, **nach** den Bildern und **vor** dem Abschlussbericht, pro gelieferter Ad ein
+Agent `copy-zuordnungs-pruefer` (`.claude/agents/copy-zuordnungs-pruefer.md`). Er bekommt:
+
+1. das gelieferte Bild,
+2. das **behauptete** Quell-Bild,
+3. die dieser Ad zugeordnete Copy,
+4. die Quell-Copy derselben Quell-Ad,
+5. und den Hinweis, dass alle übrigen Quell-Bilder zum Quervergleich daneben liegen.
+
+Er vergleicht **Bildaufbau mit Bildaufbau** (nicht Text mit Text — alle Ads einer Zeile
+reden über dasselbe Thema, das beweist nichts) und **Copy mit Quell-Copy** an Zahlen und
+Eigennamen. Meldet er `ZUORDNUNG FALSCH` oder `COPY FALSCH`, ist der Lieferordner nicht
+fertig: die Zuordnung wird korrigiert und die Tabelle neu geschrieben, bevor „fertig" im
+Bericht steht.
+
+**Der Agent ist nie optional**, dieselbe Regel wie in §2d: fehlt er
+(`Agent type 'copy-zuordnungs-pruefer' not found`), wird er nicht nachgebaut und es wird
+auch nicht selbst geprüft — der Lauf meldet das als ersten Punkt und hört auf. Registriert
+wird er wie die anderen über das Setup-Skript der Umgebung `J9 Images`.
+
 ## 2c. Ad-Copy-Dokument im Lieferordner (Pflicht)
 
 Vorgabe von Jeannine am 2026-12-07. Läuft **nach** den Bildern, erzeugt kein Bild und

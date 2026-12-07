@@ -581,8 +581,41 @@ Ziel: im **selben** Lieferordner wie die gerenderten Ads liegt eine **Google-Tab
 AD-COPY <Produkt> <Markt>
 ```
 
-mit **genau vier Spalten** — `Ad | Primary Text | Headline | Description` — und einer
-Zeile je Ad, übersetzt **und lokalisiert**.
+mit diesem Aufbau, Spalte für Spalte:
+
+```
+A: Ad | B: Primary Text | C: Headline | D: Description
+E, F: leer
+G: Primary Text (EN) | H: Headline (EN) | I: Description (EN)
+```
+
+übersetzt **und lokalisiert**, mit einer Zeile je Ad — bzw. **einer Zeile je verschiedener
+Copy**, siehe die zwei Nachträge gleich unten.
+
+**Nachtrag 1, gleiche Copy = eine Zeile.** Vorgabe von Jeannine am 2026-12-07: *„wenn
+mehrere Ads die gleiche Ad-Copy haben, dass du das zusammen reinmachst, also dass du dann
+links reinschreibst Ad XYZ und dann die Ad-Copy, wenn das die gleiche ist."* Zeilen mit
+identischem Primary Text, Headline und Description werden zusammengelegt; links steht
+dann `AD 1, 2`. Das macht `agent/ad_copy_sheet.py` selbst — nichts von Hand zusammenfassen.
+
+**Gruppiert wird aber schon VOR dem Übersetzen.** Quell-Ads mit Zeichen für Zeichen
+identischer Copy gehen als **ein** Auftrag an **einen** `ad-copy-uebersetzer`, mit allen
+betroffenen Ad-Nummern. Sonst übersetzen zwei Agenten denselben Text unabhängig und
+liefern zwei verschiedene Fassungen — belegt am 2026-12-07 bei Venosia FI: Quell-Ad 1 und
+2 hatten denselben Text (13 328 Zeichen), in der Tabelle standen 13 283 und 13 379
+Zeichen mit verschiedenen Headlines; ebenso Quell-Ad 4 und 11. Jeannine dazu: *„warum
+haben die verschiedene Ad-Copys? Du sollst dir keine ausdenken, sondern genau übersetzen
+und lokalisieren."*
+
+**Nachtrag 2, englische Fassung rechts.** Vorgabe von Jeannine am 2026-12-07: *„kannst du
+bitte rechts an die Seite, also erstmal so 2 Spalten freilassen oder so und dann an die
+Seite … die englische Übersetzung anschreiben."* Spalten `E` und `F` bleiben leer, `G`–`I`
+tragen dieselbe Copy auf Englisch, britische Schreibweise. Dort gilt dieselbe Regel:
+nichts weglassen, nichts abschwächen. **Nicht** zurück-lokalisiert — Produktname, URL und
+Preis stehen auch dort in der Fassung des Zielmarkts. Liefert der Agent keine englische
+Fassung, bleiben `G`–`I` leer, die Spalten bleiben stehen; die Tabelle hat nie zweierlei
+Aufbau. Fehlt ein Feld schon in der **Quelle** (am 2026-12-07 hatte Quell-Ad 6 keine
+Description), bleibt die Zelle in beiden Sprachen leer — es wird keine erfunden.
 
 **Sonst nichts.** Keine Anmerkungen, keine Lokalisierungsliste, kein Vorspann. Vorgabe
 von Jeannine am 2026-12-07, nachdem die erste Fassung als Textdatei mit
