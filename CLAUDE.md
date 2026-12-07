@@ -100,6 +100,62 @@ landet — gerenderte Ad, Produktbild und unverändert übernommene (textlose) A
 Vollständige Regel: `docs/workflow.md` Schritt 7.1a (Pass-through-Sonderfall dort in
 Anhang A.5).
 
+## 2b. Vollständigkeit — zählen, nicht hoffen (blockierend)
+
+Vorgabe von Jeannine am 2026-12-07, nachdem sie es von Hand nachgezählt hat.
+
+**Belegt an diesem Tag:** J9 Zeile 223 `Rectafix` hatte 10 verschiedene Ad-IDs, im
+Originale-Ordner lagen **3** Bilder. Im Lieferordner `2026-12-07 - Venosia` lagen **2**
+gerenderte Ads. Beides ist durchgerutscht, weil jeder Schritt nur gemeldet hat, was er
+geschafft hat, und nie, was er schuldig geblieben ist.
+
+Deshalb vor dem Abschlussbericht, pro Produkt:
+
+```bash
+python3 scripts/check_completeness.py ads <quell_ordner_id> <liefer_ordner_id> <produkt> <markt>
+```
+
+- **Exit 0** = so viele gerenderte Ads wie Quell-Bilder, plus Produktbild, plus
+  Ad-Copy-Dokument. Erst dann darf „fertig" im Bericht stehen.
+- **Exit 1** = das Skript nennt die **fehlenden Nummern**. Dann genau diese nachholen
+  (Resume nach §3a, die vorhandenen nicht neu erzeugen) und die Lücke im Bericht
+  benennen. **Nie „erledigt" melden, wenn hier Exit 1 steht.**
+
+Für die Quellseite dasselbe mit `originale <ordner_id> <konkurrent> --soll <anzahl IDs>`.
+Vollständige Regel: `docs/workflow.md` Schritt 7.2.
+
+## 2c. Ad-Copy-Dokument im Lieferordner (Pflicht)
+
+Vorgabe von Jeannine am 2026-12-07. Läuft **nach** den Bildern, erzeugt kein Bild und
+verbraucht keine Higgsfield-Credits.
+
+In **denselben** Lieferordner wie die gerenderten Ads gehört
+`AD-COPY_<Produkt>_<Markt>.txt` mit der Ad-Copy jeder Ad — durchnummeriert passend zu den
+Bildern (`AD-COPY 1` gehört zu `1_<Produkt>_<Markt>`). Das ist die **einzige** erlaubte
+Textdatei im Lieferordner; für alles andere gilt `docs/workflow.md` Schritt 8 Punkt 1
+weiter, der LOCKED-STRING-Nachweis bleibt in `State/`.
+
+- Quelle der Copy: `agent/fetch_ad.js` legt pro Ad `<id>_copy.json` ab (Primary Text,
+  Headline, Description, CTA, Ziel-URL). Fehlt sie, liest der Agent die Copy aus dem
+  Quellbild.
+- Agent: `ad-copy-uebersetzer`, einer pro Ad, höchstens vier gleichzeitig.
+- Ablage: `python3 agent/gdrive.py doc <liefer_ordner_id> <dateiname> <datei>` — legt an
+  oder überschreibt, liest aus Drive zurück und bricht bei Abweichung ab.
+- **Modus**, aus `config/automation.config.json` → `ad_copy`, Vorrang
+  `modus_pro_produkt` > `modus_pro_markt` > `modus_default`:
+  `pro_ad` (jede Ad ihre eigene Copy, Normalfall) oder `eine_fuer_alle` (eine Copy für
+  alle Ads des Produkts). Jeannine sagt den Wunsch im Chat, er wird **dort** eingetragen
+  und gepusht — ein Chat allein wirkt nicht, weil die Routine unbeaufsichtigt läuft und
+  nur das Repo liest.
+
+**Übersetzt UND lokalisiert**, und zwar nur: Produktname, URL, Währung im Format des
+Zielmarkts, Maße, Länderbezug, Lieferversprechen. **Sonst wird nichts verändert** —
+nichts weggelassen, nichts vereinfacht, nichts umformuliert, nichts abgeschwächt, der Ton
+bleibt genauso aggressiv wie im Original. Heikle Stellen werden **geliefert** und im
+Bericht benannt; die Entscheidung trifft Jeannine. Gleiche Logik wie §1 Punkt 3a, nur für
+Text. Vollständig: `docs/workflow.md` Schritt 7.3 und
+`.claude/agents/ad-copy-uebersetzer.md`.
+
 ## 3. Nebenläufigkeit
 
 Zwei gleichzeitig laufende Sessions dürfen nie dieselbe Sheet-Zeile bearbeiten — das hat

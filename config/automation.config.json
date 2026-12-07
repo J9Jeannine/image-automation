@@ -140,6 +140,9 @@
     "base_folder_name": "image creation",
     "base_folder_id_typo_warning": "ACHTUNG: Die 6. Stelle ist ein GROSSES I (176E-I-FPl...), kein kleines l. Eine fruehere Version hatte hier faelschlich '176ElFPl...' (kleines l) -- damit gibt Drive '404 File not found' zurueck. Bei Copy/Paste-Fehlern immer den echten Ordner 'image creation' per Name/Suche verifizieren.",
     "translated_ads_folder_id": "1JWHztpl2Z6mE9WtcRTObRgwBRp1OsHCb",
+    "originale_folder_id": "1OcUtSjWfJpIhlFgTQPxzX-uPJVF_J2GV",
+    "originale_folder_name": "Originale",
+    "originale_ordner_schema": "<Konkurrent> - <unser Produktname>",
     "translated_ads_subfolders": {
       "FI": "1Ey4aVRrpzrzolETnzKVxVCZQGZjm0P5K",
       "FRCA": "1ZeW7nKHrCMNOBH6jIKZrzNYjJWXPvQDW",

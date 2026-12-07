@@ -152,6 +152,75 @@ def funnel():
     return out
 
 
+def offen(originale_id=None):
+    """Was der Import noch zu tun hat -- ohne dass Jeannine es sagen muss.
+
+    Vorgabe von Jeannine am 2026-12-07: "fix es so dass die ads immer da rein gepackt
+    werden und ich das nicht jedes Mal sagen muss."
+
+    Eine Zeile kommt auf die Liste, wenn sie Ad-Links hat, eindeutig einer Zeile in
+    einem Import-Tab zugeordnet ist, und DANN eins von beidem gilt:
+
+      (a) NEU -- J9-Zeile > BASELINE. Das ist der Normalfall fuer neue Produkte.
+      (b) UNVOLLSTAENDIG -- es gibt schon einen Originale-Ordner "<Konkurrent> - <Name>",
+          aber er hat weniger Bilder als die Zeile verschiedene Ad-IDs hat. Das ist der
+          Fall, wenn Jeannine bei einem Produkt Links NACHTRAEGT.
+
+    Warum nicht einfach "Ad-Link-Spalte ist leer": gemessen am 2026-12-07 waeren das
+    123 Zeilen mit rund 900 Ad-IDs -- die ganze Historie. Die hat Jeannine von Hand
+    gemacht, und sie hat ausdruecklich gesagt, dass nichts nachgeladen werden soll.
+    Mit (b) wird dagegen jedes Produkt, das die Routine einmal angefasst hat, ab dann
+    von allein nachgezogen.
+
+    Gibt pro Eintrag alles zurueck, was der Import braucht: Tab, Zeile, Konkurrent,
+    unser Name, die Ad-IDs, den Ordnernamen und -- falls vorhanden -- die Ordner-ID und
+    was darin schon liegt.
+    """
+    if originale_id is None:
+        with open(os.path.join(REPO, "config", "automation.config.json")) as f:
+            originale_id = json.load(f)["drive"].get("originale_folder_id")
+    if not originale_id:
+        raise SystemExit("drive.originale_folder_id fehlt in der Config.")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import gdrive
+
+    fu = funnel()
+    out = []
+    for z in j9_new(baseline=0):          # alle Zeilen, gefiltert wird unten
+        if not z["ad_ids"]:
+            continue
+        kand = [f for f in fu
+                if any(norm(u) == norm(f["competitor_url"]) for u in z["urls"])]
+        if not kand:
+            kand = [f for f in fu
+                    if f["competitor"].lower() == z["competitor"].lower()]
+        if len(kand) != 1:                 # nie raten -- das macht der zeilen-matcher
+            continue
+        f = kand[0]
+        ordner_name = "%s - %s" % (z["competitor"] or f["competitor"], f["our_name"])
+        vorhanden = gdrive.find(originale_id, ordner_name)
+        bilder = []
+        if vorhanden:
+            bilder = [x for x in gdrive.listing(vorhanden["id"])
+                      if x.get("mimeType", "").startswith("image/")]
+        neu = z["row"] > BASELINE
+        unvollstaendig = bool(vorhanden) and len(bilder) < len(z["ad_ids"])
+        if not (neu or unvollstaendig):
+            continue
+        out.append({
+            "j9_row": z["row"], "competitor": z["competitor"],
+            "tab": f["tab"], "funnel_row": f["row"], "our_name": f["our_name"],
+            "ad_ids": z["ad_ids"], "soll": len(z["ad_ids"]),
+            "ordner_name": ordner_name,
+            "ordner_id": vorhanden["id"] if vorhanden else None,
+            "bilder_vorhanden": len(bilder),
+            "ad_links_column": f["ad_links_column"],
+            "ad_links_filled": f["ad_links_filled"],
+            "grund": "neu" if neu else "unvollstaendig",
+        })
+    return out
+
+
 def write_m(tab, row, folder_id, label):
     """Ad-Link-Spalte dieses Tabs im Format der Zeilen darueber: ein HYPERLINK.
 
@@ -178,5 +247,6 @@ def write_m(tab, row, folder_id, label):
 
 if __name__ == "__main__":
     cmd, args = sys.argv[1], sys.argv[2:]
-    out = {"j9-new": j9_new, "funnel": funnel, "write-m": write_m}[cmd](*args)
+    out = {"j9-new": j9_new, "funnel": funnel, "write-m": write_m,
+           "offen": offen}[cmd](*args)
     print(json.dumps(out, ensure_ascii=False, indent=2))

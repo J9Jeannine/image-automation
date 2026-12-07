@@ -52,7 +52,9 @@ ersetzt, alles andere bleibt:
    - `FRCA` → `29,95 $` (Québec: Komma, Symbol hinter der Zahl)
    - `NLBE` → `€ 29,95` (Symbol **vor** der Zahl)
    - `ZA` → `R299.99` (Punkt als Dezimaltrennzeichen, kein Leerzeichen)
-   Prozentzahlen bleiben `50%`.
+   Prozentzahlen: **so, wie `docs/language-rules.md` es für diesen Markt vorschreibt** —
+   FI schreibt `50 %` mit Leerzeichen, NLBE und ZA `50%` ohne. Bei jedem Widerspruch
+   zwischen dieser Datei und `docs/language-rules.md` gilt `docs/language-rules.md`.
 4. **Maße, Mengen, Datums- und Telefonformate**, wenn der Zielmarkt sie anders schreibt.
 5. **Länder-/Ortsbezug**, wenn die Quelle einen nennt („in Deutschland" → das Zielland).
    Nennt die Quelle keinen, erfinde keinen.
