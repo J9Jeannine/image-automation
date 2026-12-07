@@ -160,17 +160,38 @@ Vorgabe von Jeannine am 2026-12-07. Läuft **nach** den Bildern, erzeugt kein Bi
 verbraucht keine Higgsfield-Credits.
 
 In **denselben** Lieferordner wie die gerenderten Ads gehört eine **Google-Tabelle**
-`AD-COPY <Produkt> <Markt>` mit **genau vier Spalten**:
+`AD-COPY <Produkt> <Markt>` mit diesem Aufbau — Spalte für Spalte, `A` bis `I`:
 
-| Ad | Primary Text | Headline | Description |
-|---|---|---|---|
-| AD 1 | … | … | … |
+| A: Ad | B: Primary Text | C: Headline | D: Description | E | F | G: Primary Text (EN) | H: Headline (EN) | I: Description (EN) |
+|---|---|---|---|---|---|---|---|---|
+| AD 1, 2, 3 | … | … | … | *leer* | *leer* | … | … | … |
 
 **Sonst nichts.** Keine Anmerkungen, keine Lokalisierungsliste, kein Vorspann, keine
 zweite Datei. Vorgabe von Jeannine am 2026-12-07, nachdem die erste Fassung als
 Textdatei mit Anmerkungsblöcken geliefert wurde: *„ich will ein Google-Drive-Sheet, wo
 bezeichnet steht Ad 1, 2, 3, 4 usw. und dann Text, Headline und Description in der
 richtigen Sprache lokalisiert, das wars, sonst kein Text."*
+
+**Gleiche Copy = EINE Zeile.** Nachtrag von Jeannine am 2026-12-07: *„wenn mehrere Ads
+die gleiche Ad-Copy haben, dass du das zusammen reinmachst, also dass du dann links
+reinschreibst Ad XYZ und dann die Ad-Copy, wenn das die gleiche ist."* Zeilen mit
+identischem Primary Text **und** Headline **und** Description werden zu einer Zeile
+zusammengelegt, links steht dann `AD 1, 2, 3`. Die Reihenfolge ist die der ersten Ad der
+Gruppe. Verglichen wird der **ganze** Text, deutsche wie englische Spalte: gleicher
+Primary Text bei anderer Headline ist **nicht** dieselbe Copy und bleibt getrennt. Im
+Modus `eine_fuer_alle` bleibt dadurch genau eine Zeile übrig. Das macht
+`agent/ad_copy_sheet.py` selbst — nichts von Hand zusammenfassen.
+
+**Englische Fassung rechts, nach zwei leeren Spalten.** Nachtrag von Jeannine am
+2026-12-07: *„kannst du bitte rechts an die Seite, also erstmal so 2 Spalten freilassen
+oder so und dann an die Seite … die englische Übersetzung anschreiben."* Spalten `E` und
+`F` bleiben leer, `G`/`H`/`I` tragen Primary Text, Headline und Description auf Englisch.
+Die englische Fassung ist dieselbe Copy, nur auf Englisch — es gilt dort dieselbe Regel
+wie für die Zielsprache: nichts weglassen, nichts abschwächen, nichts umformulieren.
+Lokalisiert wird in der englischen Spalte **nicht** zurück: Produktname, URL und Preis
+stehen dort genauso wie in der Zielsprache. Liefert der Agent keine englische Fassung,
+bleiben `G`–`I` leer, aber die Spalten bleiben stehen — die Tabelle hat nie zweierlei
+Aufbau.
 
 **Die Ad-Nummer ist die des Bildes im Lieferordner, nicht die der Quell-Ad.** Die beiden
 gehen auseinander, sobald in der Quelle Nummern fehlen: am 2026-12-07 hatte Rectafix die
@@ -198,7 +219,15 @@ Die Tabelle ist die **einzige** zusätzliche Datei im Lieferordner; für alles a
 - Quelle der Copy: `agent/fetch_ad.js` legt pro Ad `<id>_copy.json` ab (Primary Text,
   Headline, Description, CTA, Ziel-URL). Fehlt sie, liest der Agent die Copy aus dem
   Quellbild.
-- Agent: `ad-copy-uebersetzer`, einer pro Ad, höchstens vier gleichzeitig.
+- Agent: `ad-copy-uebersetzer`, einer pro **verschiedener Quell-Copy**, höchstens vier
+  gleichzeitig. **Vorher gruppieren, nicht hinterher.** Quell-Ads mit Zeichen für Zeichen
+  identischer Copy gehen als **ein** Auftrag an **einen** Agenten, mit allen betroffenen
+  Ad-Nummern. Sonst übersetzen zwei Agenten denselben Text unabhängig und liefern zwei
+  verschiedene Fassungen — belegt am 2026-12-07 bei Venosia FI: Quell-Ad 1 und 2 hatten
+  denselben Text (13 328 Zeichen), in der Tabelle standen 13 283 und 13 379 Zeichen mit
+  verschiedenen Headlines; ebenso Quell-Ad 4 und 11. Jeannine dazu: *„warum haben die
+  verschiedene Ad-Copys? Du sollst dir keine ausdenken, sondern genau übersetzen und
+  lokalisieren."*
 - Ablage: `python3 agent/ad_copy_sheet.py` (oben). Es liest nach dem Schreiben zurück
   und bricht bei Abweichung ab.
 - **Modus**, aus `config/automation.config.json` → `ad_copy`, Vorrang

@@ -66,12 +66,30 @@ def seiten(q, felder):
 
 
 def find_child(parent, name, folder=True):
+    """Das Kind mit diesem Namen -- bei mehreren das ZULETZT geaenderte.
+
+    Warum die Auswahlregel noetig ist: Drive laesst mehrere Dateien gleichen
+    Namens im selben Ordner zu, und in Translated-Ads/FI/State liegen aus der
+    Zeit vor dem Paginierungs-Fix (seiten()) ueber 100 Dateien 'row_locks.json'
+    und elf 'flagged_for_regeneration.json' nebeneinander. Die alte Suche las
+    nur die erste Antwortseite, fand in einem Ordner mit >100 Dateien nichts
+    und legte deshalb bei JEDEM Lauf eine weitere an -- weshalb die Zeilensperre
+    aus CLAUDE.md 3 in der Praxis nie gegriffen hat: jede Session schrieb ihre
+    eigene Kopie und sah die der anderen nie.
+
+    Ohne feste Auswahlregel haengt es von der Antwortreihenfolge ab, welche
+    Kopie zwei gleichzeitige Sessions erwischen -- sie koennten verschiedene
+    nehmen und sich wieder nicht sehen. Deshalb: immer die zuletzt geaenderte.
+    Das ist die, in der die letzte Session geschrieben hat.
+    """
     esc = name.replace("'", "\\'")
     q = f"'{parent}' in parents and name = '{esc}' and trashed = false"
     if folder:
         q += " and mimeType = 'application/vnd.google-apps.folder'"
-    f = seiten(q, "id,name")
-    return f[0] if f else None
+    f = seiten(q, "id,name,modifiedTime")
+    if not f:
+        return None
+    return max(f, key=lambda x: x.get("modifiedTime") or "")
 
 
 def folder(parent, name):
