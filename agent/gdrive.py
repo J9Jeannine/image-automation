@@ -39,15 +39,38 @@ def endpoint():
         return json.load(f)["upload_method"]["endpoint"]
 
 
+def seiten(q, felder):
+    """Alle Treffer einer Drive-Abfrage, ueber ALLE Seiten.
+
+    Drive liefert ohne pageSize nur die erste Seite (100 Eintraege) und sagt das
+    nicht -- es fehlt einfach der Rest. Gemessen am 2026-12-07: ein State-Ordner
+    war fuer die Routine unsichtbar, weil er hinter der ersten Seite lag. Eine
+    Zaehlung auf halben Daten ist schlimmer als keine, weil sie wie ein Ergebnis
+    aussieht. Deshalb geht jede Auflistung durch diese Funktion.
+    """
+    out, seite = [], None
+    while True:
+        u = ("https://www.googleapis.com/drive/v3/files?q=" + urllib.parse.quote(q)
+             + "&fields=nextPageToken,files(" + felder + ")"
+             + "&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true")
+        if seite:
+            u += "&pageToken=" + urllib.parse.quote(seite)
+        _, r = api(u)
+        if not isinstance(r, dict):
+            raise SystemExit("Drive antwortete unerwartet auf die Abfrage %r: %s"
+                             % (q, str(r)[:300]))
+        out += r.get("files", [])
+        seite = r.get("nextPageToken")
+        if not seite:
+            return out
+
+
 def find_child(parent, name, folder=True):
     esc = name.replace("'", "\\'")
     q = f"'{parent}' in parents and name = '{esc}' and trashed = false"
     if folder:
         q += " and mimeType = 'application/vnd.google-apps.folder'"
-    u = ("https://www.googleapis.com/drive/v3/files?q=" + urllib.parse.quote(q)
-         + "&fields=files(id,name)&supportsAllDrives=true")
-    _, r = api(u)
-    f = r.get("files", [])
+    f = seiten(q, "id,name")
     return f[0] if f else None
 
 
@@ -116,10 +139,7 @@ def children(folder_id):
     """Alle Unterordner eines Ordners, neueste zuerst (Tagesordner heissen YYYY-MM-DD ...)."""
     q = (f"'{folder_id}' in parents and trashed = false "
          "and mimeType = 'application/vnd.google-apps.folder'")
-    u = ("https://www.googleapis.com/drive/v3/files?q=" + urllib.parse.quote(q)
-         + "&fields=files(id,name)&supportsAllDrives=true")
-    _, r = api(u)
-    return sorted(r.get("files", []), key=lambda x: x["name"], reverse=True)
+    return sorted(seiten(q, "id,name"), key=lambda x: x["name"], reverse=True)
 
 
 def get(file_id, dest):
@@ -196,10 +216,8 @@ def doc(folder_id, name, src):
 
 def listing(folder_id):
     q = f"'{folder_id}' in parents and trashed = false"
-    u = ("https://www.googleapis.com/drive/v3/files?q=" + urllib.parse.quote(q)
-         + "&fields=files(id,name,size,mimeType,modifiedTime)&supportsAllDrives=true")
-    _, r = api(u)
-    return sorted(r.get("files", []), key=lambda x: x["name"])
+    return sorted(seiten(q, "id,name,size,mimeType,modifiedTime"),
+                  key=lambda x: x["name"])
 
 
 if __name__ == "__main__":
