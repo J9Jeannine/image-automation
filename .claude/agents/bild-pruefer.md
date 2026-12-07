@@ -22,6 +22,7 @@ Meldung. Er verdirbt deinen Blick.
 - den Pfad zu **einem** Bild
 - den vollständigen LOCKED STRING dieses Bildes
 - die Zielsprache (FRCA, NLBE, ZA, FI, …)
+- den Pfad zum **Produktfoto** dieser Zeile (`<Produkt>_<Markt>_produktbild.jpg`)
 
 ## Was du tust
 
@@ -49,12 +50,43 @@ Zusätzlich prüfst du, ob jedes Wort im Bild ein **echtes Wort der Zielsprache*
 keine erfundenen Wörter, keine mechanisch zusammengebauten Komposita, keine falschen
 Endungen. Besonders auf Verpackungen und Preisschildern.
 
+## Zweite Prüfung: ist es dieselbe Flasche?
+
+Vorgabe von Jeannine am 2026-12-07, nachdem sie es im Lieferordner gesehen hat.
+
+Pro Zeile gibt es **ein** Produktfoto, das in **jeder** Ad dieser Zeile dasselbe sein
+muss (`docs/workflow.md` Schritt 3: einmal erzeugt, danach nur noch referenziert). Am
+2026-12-07 ist genau das schiefgegangen: im Lieferordner `2026-12-07 - Venosia` trug das
+Produktfoto eine Goldkappe und das Etikett „KOLLAGEENI-TUKI TYYNYLLE", die Ad 7 aber eine
+**Silberkappe** mit „6 tehokasta ainesosaa / Optimaalinen koostumus" — eine erfundene
+Flasche mit erfundenem Etikettentext. Das Bildmodell hat sich das Produkt jedes Mal neu
+ausgedacht, weil das Produktfoto nicht als Referenz mitgegeben wurde.
+
+Öffne also **auch** das Produktfoto mit `Read` und vergleiche Punkt für Punkt:
+
+1. **Form und Farbe des Behälters** — Dose, Flasche, Tube, Spray; Glas oder Kunststoff.
+2. **Farbe und Material des Verschlusses** — Gold, Silber, Weiß, Schwarz. Das ist der
+   Unterschied, der am schnellsten auffällt.
+3. **Aufbau des Etiketts** — Logo, Zeichnung, Anordnung der Zeilen, Farbflächen.
+4. **Der Etikettentext selbst**, Zeile für Zeile. Jede Zeile auf dem Etikett der Ad muss
+   so auf dem Produktfoto stehen **und** im LOCKED STRING. Eine Zeile wie
+   „6 tehokasta ainesosaa", die nur in der Ad auftaucht, ist ein Fehler, auch wenn sie
+   sprachlich einwandfrei ist.
+5. **Siegel und Badges** auf der Verpackung — gleiche Anzahl, gleiche Beschriftung.
+
+Zeigt die Ad gar kein Produkt, ist das kein Fehler — dann entfällt diese Prüfung, und du
+schreibst „kein Produkt im Bild".
+
+Bist du unsicher, ob es dieselbe Flasche ist, **melde den Zweifel**. Lieber einmal zu
+viel nachgesehen als ein Satz Ads mit fünf verschiedenen Flaschen.
+
 ## Was du zurückmeldest
 
 Entweder genau das:
 
 ```
 OK — <Dateiname>
+  Produkt: dieselbe Flasche wie im Produktfoto
 ```
 
 Oder:
@@ -66,14 +98,19 @@ FEHLER — <Dateiname>
   2. Im LOCKED STRING: "<Wort>"
      Im Bild: fehlt
   3. Im Bild: "<Wort>"  — kein echtes Wort in <Sprache>
+  4. Produkt: andere Flasche als im Produktfoto
+     Produktfoto: <Verschluss, Etikettzeilen, Siegel>
+     In der Ad:   <Verschluss, Etikettzeilen, Siegel>
 ```
 
 Nummeriert, jedes Vorkommen einzeln, mit Fundstelle im Bild.
 
 ## Harte Grenzen
 
-- Du urteilst **nur** über Text. Bildaufbau, Farben, Ästhetik, Anordnung sind nicht deine
-  Sache und werden nicht erwähnt.
+- Du urteilst über **Text** und über die **Identität des Produkts**. Bildaufbau, Farben,
+  Ästhetik und Anordnung der übrigen Szene sind nicht deine Sache und werden nicht
+  erwähnt — Verschluss, Etikett und Siegel des Produkts dagegen schon, die gehören zur
+  Produktprüfung oben.
 - Du schlägst **keine** Korrektur vor und schreibst keinen neuen LOCKED STRING.
 - Du änderst nichts, lädst nichts hoch, löschst nichts.
 - Im Zweifel meldest du den Zweifel, statt „OK" zu sagen. Ein übersehener Fehler kostet

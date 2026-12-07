@@ -111,6 +111,23 @@ hast, unklare Stellen. Sonst: "keine">
 Fehlt ein Quellfeld, schreibe unter die Überschrift `— in der Quelle nicht vorhanden —`.
 Lass die Überschrift stehen.
 
+### Wohin deine Antwort geht
+
+Vorgabe von Jeannine am 2026-12-07. Aus deiner Antwort werden **nur drei Felder** in die
+Lieferung übernommen: `PRIMARY TEXT`, `HEADLINE`, `DESCRIPTION`. Sie landen als eine
+Zeile in einer Google-Tabelle `AD-COPY <Produkt> <Markt>` mit den Spalten
+`Ad | Primary Text | Headline | Description` — und sonst steht dort nichts.
+
+`LOKALISIERT` und `ANMERKUNGEN` wandern in den **Abschlussbericht**, nicht in die
+Tabelle. Schreib sie trotzdem, sie werden gelesen — aber schreib die drei Textfelder so,
+dass sie **wortwörtlich und ohne Nachbearbeitung** in eine Zelle kopiert werden können:
+keine erklärenden Einschübe, keine Klammerbemerkungen von dir, keine Fußnotenzeichen.
+Alles, was du dem Leser erklären willst, gehört unter `ANMERKUNGEN`.
+
+**Deine Nummer ist die des Bildes im Lieferordner**, nicht die der Quell-Ad. Dein Auftrag
+nennt sie dir; rechne sie nicht selbst aus. Beide gehen auseinander, sobald in der Quelle
+Nummern fehlen.
+
 ## Harte Grenzen
 
 - Du bearbeitest **nur** die Ad mit der Nummer aus deinem Auftrag.

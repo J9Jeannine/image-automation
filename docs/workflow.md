@@ -575,16 +575,29 @@ python3 scripts/check_completeness.py originale <originale_ordner_id> <konkurren
 **Ergänzung vom 2026-12-07, Vorgabe von Jeannine.** Läuft **nach** den Bildern, erzeugt
 kein Bild, verbraucht keine Higgsfield-Credits und ändert an Schritt 5 nichts.
 
-Ziel: im **selben** Lieferordner wie die gerenderten Ads liegt eine Datei
+Ziel: im **selben** Lieferordner wie die gerenderten Ads liegt eine **Google-Tabelle**
 
 ```
-AD-COPY_<Produkt>_<Markt>.txt
+AD-COPY <Produkt> <Markt>
 ```
 
-mit der Ad-Copy jeder Ad — übersetzt **und lokalisiert** — durchnummeriert passend zu den
-Bildern (`AD-COPY 1` gehört zu `1_<Produkt>_<Markt>`).
+mit **genau vier Spalten** — `Ad | Primary Text | Headline | Description` — und einer
+Zeile je Ad, übersetzt **und lokalisiert**.
 
-**Dies ist die eine erlaubte Textdatei im Lieferordner.** Schritt 8 Punkt 1 („Keine
+**Sonst nichts.** Keine Anmerkungen, keine Lokalisierungsliste, kein Vorspann. Vorgabe
+von Jeannine am 2026-12-07, nachdem die erste Fassung als Textdatei mit
+Anmerkungsblöcken geliefert wurde: *„ich will ein Google-Drive-Sheet, wo bezeichnet steht
+Ad 1, 2, 3, 4 usw. und dann Text, Headline und Description in der richtigen Sprache
+lokalisiert, das wars, sonst kein Text."* Die Anmerkungen der Agenten gehen **in den
+Abschlussbericht**, nicht in die Tabelle.
+
+**Die Ad-Nummer ist die des Bildes im Lieferordner, nicht die der Quell-Ad.** Beide gehen
+auseinander, sobald in der Quelle Nummern fehlen: am 2026-12-07 hatte Rectafix die
+Quell-Bilder 1–6 und 9–12, gerendert wurde daraus fortlaufend 1–10 — `AD 7` im
+Lieferordner ist dort Quell-Ad 9. Im Zweifel die Bilder nebeneinanderlegen und
+vergleichen, nicht die Nummern gleichsetzen.
+
+**Dies ist die eine erlaubte Zusatzdatei im Lieferordner.** Schritt 8 Punkt 1 („Keine
 Textdatei im Lieferordner") bleibt für alles andere gültig, insbesondere für den
 LOCKED-STRING-Nachweis, der weiterhin **nur** in `State/` liegt.
 
@@ -603,14 +616,27 @@ Ablauf:
 3. **Pro Ad einen `ad-copy-uebersetzer` starten**, höchstens vier gleichzeitig. Jeder
    bekommt: Nummer, Quell-Copy, Zielsprache, Quell-Produktname, unseren Produktnamen,
    unsere Funnel-URL, unseren Preis. Im Modus `eine_fuer_alle` genügt **ein** Agent.
-4. **Dokument schreiben und ablegen:**
+4. **Zeilen bauen und ablegen.** Aus den Agenten-Antworten eine Liste von Listen
+   erzeugen, eine je Ad, in der Reihenfolge der Bilder im Lieferordner, ohne Kopfzeile:
+   ```json
+   [["AD 1", "<Primary Text>", "<Headline>", "<Description>"], ["AD 2", "…", "…", "…"]]
    ```
-   python3 agent/gdrive.py doc <liefer_ordner_id> "AD-COPY_<Produkt>_<Markt>.txt" <datei>
+   Dann:
    ```
-   Der Aufruf legt die Datei an oder überschreibt sie, liest sie danach aus Drive zurück
-   und bricht ab, wenn der Inhalt nicht stimmt. Was er zurückgibt, ist belegt.
-5. **Im Bericht nennen:** Dateiname, Drive-Link, Modus, wie viele Ad-Copies drin sind, und
-   jede Anmerkung der Agenten.
+   python3 agent/ad_copy_sheet.py <liefer_ordner_id> <produkt> <markt> <zeilen.json>
+   ```
+   **Exit-Code auswerten:**
+   - `0` — in die Tabelle geschrieben, formatiert und **zurückgelesen**. Erst das ist belegt.
+   - `3` — im Ordner lag keine Tabelle, deshalb wurde `AD-COPY_<Produkt>_<Markt>.csv`
+     angelegt. Die Daten sind vollständig da, aber es ist keine Tabelle. **Das gehört so
+     in den Bericht**, wörtlich aus dem Feld `bericht`. Grund: der Service-Account hat
+     kein Drive-Kontingent und darf keine Datei anlegen, nur eine bestehende füllen
+     (siehe `agent/gdrive.py`). Liegt einmal eine leere Tabelle
+     `AD-COPY <Produkt> <Markt>` im Ordner, füllt die Routine sie ab dann allein.
+   - `1` — Fehler, nichts geschrieben. Nicht „erledigt" melden.
+5. **Im Bericht nennen:** Name und Link der Tabelle (oder der CSV mit dem Grund), Modus,
+   wie viele Zeilen, die Zuordnung Lieferordner-Nummer → Quell-Ad, und jede Anmerkung der
+   Agenten — die stehen **nur** hier, nicht in der Tabelle.
 
 **Die Regel über allem** (gleiche Regel wie `CLAUDE.md` §1 Punkt 3a, nur für Text):
 übersetzt und lokalisiert wird **nur** Produktname, URL, Währung im Format des Zielmarkts,

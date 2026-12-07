@@ -124,23 +124,83 @@ python3 scripts/check_completeness.py ads <quell_ordner_id> <liefer_ordner_id> <
 Für die Quellseite dasselbe mit `originale <ordner_id> <konkurrent> --soll <anzahl IDs>`.
 Vollständige Regel: `docs/workflow.md` Schritt 7.2.
 
+## 2d. EIN Produktfoto für alle Ads einer Zeile — blockierend
+
+Vorgabe von Jeannine am 2026-12-07, nachdem sie den Lieferordner gesehen hat.
+
+`docs/workflow.md` Schritt 3 sagt es seit je: pro Zeile wird **einmal** ein Produktfoto
+erzeugt und danach in **jeder** Ad dieser Zeile nur noch **referenziert** — nie neu
+erzeugt. Am 2026-12-07 ist genau das nicht passiert. Im Lieferordner
+`2026-12-07 - Venosia` hat das Produktfoto eine **Goldkappe** und das Etikett
+„KOLLAGEENI-TUKI TYYNYLLE / Uudelleenrakennus suklaan voimalla" mit vier Siegeln; Ad 7
+zeigt eine **Silberkappe** mit „6 tehokasta ainesosaa / 100 % luonnollinen /
+Optimaalinen koostumus" und keinem Siegel. Das Bildmodell hat sich die Flasche jedes Mal
+neu ausgedacht, weil das Produktfoto dem Call nicht als Referenzbild beilag.
+
+Deshalb, bei **jedem** `generate_image`-Call einer Ad (Schritt 5):
+
+1. **Das Produktfoto der Zeile liegt als Referenzbild bei.** Nicht beschrieben, nicht
+   nacherzählt — als Bild übergeben, zusammen mit der Quell-Ad. Der Prompt sagt
+   ausdrücklich, dass Behälter, Verschluss, Etikett und Siegel **exakt** aus dem
+   Produktfoto zu übernehmen sind.
+2. **Jede Zeile auf dem Etikett steht im LOCKED STRING.** Eine Etikettzeile, die nur im
+   Render auftaucht, ist nach §1 Punkt 3 ein Ablehnungsgrund — auch wenn sie sprachlich
+   einwandfrei ist. „6 tehokasta ainesosaa" war genau so ein Fall.
+3. **Der `bild-pruefer` bekommt das Produktfoto mit** und vergleicht Verschluss,
+   Etikettaufbau, Etikettzeilen und Siegel. Siehe `.claude/agents/bild-pruefer.md`,
+   Abschnitt „Zweite Prüfung: ist es dieselbe Flasche?".
+
+**Der Prüf-Agent ist nie optional.** Fehlt er (`Agent type 'bild-pruefer' not found`),
+wird er nicht nachgebaut und es wird auch nicht selbst geprüft — der Lauf meldet das als
+ersten Punkt und hört auf. Wer gerendert hat, liest im Bild, was er erwartet.
+
 ## 2c. Ad-Copy-Dokument im Lieferordner (Pflicht)
 
 Vorgabe von Jeannine am 2026-12-07. Läuft **nach** den Bildern, erzeugt kein Bild und
 verbraucht keine Higgsfield-Credits.
 
-In **denselben** Lieferordner wie die gerenderten Ads gehört
-`AD-COPY_<Produkt>_<Markt>.txt` mit der Ad-Copy jeder Ad — durchnummeriert passend zu den
-Bildern (`AD-COPY 1` gehört zu `1_<Produkt>_<Markt>`). Das ist die **einzige** erlaubte
-Textdatei im Lieferordner; für alles andere gilt `docs/workflow.md` Schritt 8 Punkt 1
-weiter, der LOCKED-STRING-Nachweis bleibt in `State/`.
+In **denselben** Lieferordner wie die gerenderten Ads gehört eine **Google-Tabelle**
+`AD-COPY <Produkt> <Markt>` mit **genau vier Spalten**:
+
+| Ad | Primary Text | Headline | Description |
+|---|---|---|---|
+| AD 1 | … | … | … |
+
+**Sonst nichts.** Keine Anmerkungen, keine Lokalisierungsliste, kein Vorspann, keine
+zweite Datei. Vorgabe von Jeannine am 2026-12-07, nachdem die erste Fassung als
+Textdatei mit Anmerkungsblöcken geliefert wurde: *„ich will ein Google-Drive-Sheet, wo
+bezeichnet steht Ad 1, 2, 3, 4 usw. und dann Text, Headline und Description in der
+richtigen Sprache lokalisiert, das wars, sonst kein Text."*
+
+**Die Ad-Nummer ist die des Bildes im Lieferordner, nicht die der Quell-Ad.** Die beiden
+gehen auseinander, sobald in der Quelle Nummern fehlen: am 2026-12-07 hatte Rectafix die
+Quell-Bilder 1–6 und 9–12, die Routine hat daraus fortlaufend 1–10 gerendert. `AD 7` im
+Lieferordner ist dort Quell-Ad 9. Im Zweifel die Bilder vergleichen, nicht die Nummern
+gleichsetzen.
+
+Geschrieben wird mit:
+
+```bash
+python3 agent/ad_copy_sheet.py <liefer_ordner_id> <produkt> <markt> <zeilen.json>
+```
+
+Exit `0` = in die Tabelle geschrieben **und zurückgelesen**. Exit `3` = im Ordner lag
+keine Tabelle, deshalb wurde `AD-COPY_<Produkt>_<Markt>.csv` angelegt — die Daten sind
+vollständig da, aber es ist keine Tabelle; **das gehört so in den Bericht**. Grund: der
+Service-Account hat kein Drive-Kontingent und kann keine Datei anlegen, nur eine
+bestehende füllen. Einmal eine leere Tabelle `AD-COPY <Produkt> <Markt>` in den Ordner
+legen, und die Routine füllt sie ab dann allein. Exit `1` = Fehler, nichts geschrieben.
+
+Die Tabelle ist die **einzige** zusätzliche Datei im Lieferordner; für alles andere gilt
+`docs/workflow.md` Schritt 8 Punkt 1 weiter, der LOCKED-STRING-Nachweis bleibt in
+`State/`.
 
 - Quelle der Copy: `agent/fetch_ad.js` legt pro Ad `<id>_copy.json` ab (Primary Text,
   Headline, Description, CTA, Ziel-URL). Fehlt sie, liest der Agent die Copy aus dem
   Quellbild.
 - Agent: `ad-copy-uebersetzer`, einer pro Ad, höchstens vier gleichzeitig.
-- Ablage: `python3 agent/gdrive.py doc <liefer_ordner_id> <dateiname> <datei>` — legt an
-  oder überschreibt, liest aus Drive zurück und bricht bei Abweichung ab.
+- Ablage: `python3 agent/ad_copy_sheet.py` (oben). Es liest nach dem Schreiben zurück
+  und bricht bei Abweichung ab.
 - **Modus**, aus `config/automation.config.json` → `ad_copy`, Vorrang
   `modus_pro_produkt` > `modus_pro_markt` > `modus_default`:
   `pro_ad` (jede Ad ihre eigene Copy, Normalfall) oder `eine_fuer_alle` (eine Copy für

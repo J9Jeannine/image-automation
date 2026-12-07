@@ -502,7 +502,7 @@
   "ad_copy": {
     "_comment": "Ad-Copy-Dokument im Lieferordner. Ergaenzung vom 2026-12-07, Vorgabe von Jeannine. Aendert NICHTS an der Bilderzeugung -- der Block wird erst NACH dem letzten Bild gelesen. Ablauf: docs/workflow.md Schritt 7.3.",
     "aktiv": true,
-    "dateiname": "AD-COPY_<produkt>_<markt>.txt",
+    "dateiname": "AD-COPY <Produkt> <Markt>  (Google-Tabelle im Lieferordner)",
     "ablage": "derselbe Lieferordner wie die gerenderten Ads",
     "modus_default": "pro_ad",
     "modus_werte": {
@@ -513,6 +513,21 @@
     "modus_pro_produkt": {},
     "_so_aenderst_du_es": "Vorrang: modus_pro_produkt > modus_pro_markt > modus_default. Jeannine sagt den Wunsch im Chat, Claude tragt ihn hier ein und pusht -- ein Chat allein wirkt nicht, weil die Routine nachts unbeaufsichtigt laeuft und nur das Repo liest.",
     "quelle_der_copy": "agent/fetch_ad.js schreibt pro Ad <id>_copy.json mit primary_text, headline, description, caption, cta_text, link_url. Liegt die Datei nicht vor (Quelle war ein Drive-Ordner ohne Ad-Link), liest der Agent die Copy aus dem Quellbild.",
-    "regel": "Uebersetzt UND lokalisiert: Produktname, URL, Waehrung im Format des Zielmarkts, Masse, Landbezug, Lieferversprechen. SONST nichts aendern -- nichts weglassen, nichts vereinfachen, nichts abschwaechen, gleiche Aggressivitaet wie das Original. Vollstaendig: .claude/agents/ad-copy-uebersetzer.md"
+    "regel": "Uebersetzt UND lokalisiert: Produktname, URL, Waehrung im Format des Zielmarkts, Masse, Landbezug, Lieferversprechen. SONST nichts aendern -- nichts weglassen, nichts vereinfachen, nichts abschwaechen, gleiche Aggressivitaet wie das Original. Vollstaendig: .claude/agents/ad-copy-uebersetzer.md",
+    "dateiname_fallback": "AD-COPY_<produkt>_<markt>.csv",
+    "format": "Tabelle mit genau vier Spalten: Ad | Primary Text | Headline | Description. Keine Anmerkungen, keine Lokalisierungsliste, kein Vorspann. Vorgabe von Jeannine am 2026-12-07.",
+    "spalten": [
+      "Ad",
+      "Primary Text",
+      "Headline",
+      "Description"
+    ],
+    "ad_nummer": "Die Nummer des BILDES im Lieferordner, nicht die der Quell-Ad. Beide gehen auseinander, sobald in der Quelle Nummern fehlen: am 2026-12-07 hatte Rectafix die Quell-Bilder 1-6 und 9-12, gerendert wurde daraus fortlaufend 1-10. AD 7 im Lieferordner ist dort Quell-Ad 9.",
+    "skript": "python3 agent/ad_copy_sheet.py <liefer_ordner_id> <produkt> <markt> <zeilen.json>",
+    "exit_codes": {
+      "0": "in die Tabelle geschrieben und zurueckgelesen",
+      "3": "keine Tabelle im Ordner -> CSV angelegt, im Bericht nennen",
+      "1": "Fehler, nichts geschrieben"
+    }
   }
 }
