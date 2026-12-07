@@ -75,12 +75,28 @@ def upload(folder_id, name, url):
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=180) as r:
         raw = r.read().decode("utf-8", "replace")
-    if "Exception" in raw:
-        raise SystemExit("Upload fehlgeschlagen: " + raw[:300])
     try:
-        return json.loads(raw)
+        antwort = json.loads(raw)
     except ValueError:
-        raise SystemExit("Antwort war kein JSON: " + raw[:300])
+        # Kein JSON heisst: der Endpunkt ist gar nicht bis zum Anlegen gekommen. Er
+        # antwortet auch im Fehlerfall mit HTTP 200 und HTML, das "Exception" enthaelt.
+        raise SystemExit("Upload fehlgeschlagen (keine JSON-Antwort): " + raw[:300])
+
+    # ZWEI UNABHAENGIGE DINGE IN EINER ANTWORT, nicht verwechseln:
+    #   "id"    -> die Datei ist angelegt. Das ist der Upload.
+    #   "sheet" -> fillFunnelSheet() hinterher. Scheitert das, ist die DATEI TROTZDEM da.
+    # Vorher wurde bei jedem "Exception" irgendwo im Text abgebrochen. Gemessen am
+    # 2026-12-07 beim Nachladen von 4_/5_Rectafix_comp.jpg: der Sheet-Teil warf
+    # "Service Spreadsheets failed while accessing document", beide Dateien lagen
+    # danach im Ordner -- gemeldet wurde "Upload fehlgeschlagen". Genau so verliert
+    # ein Lauf Bilder, die er in Wahrheit hat, und laedt sie beim naechsten Mal erneut.
+    if not antwort.get("id"):
+        raise SystemExit("Upload fehlgeschlagen (keine Datei-ID): " + raw[:300])
+    sheet = str(antwort.get("sheet") or "")
+    if "ERROR" in sheet or "Exception" in sheet:
+        # Nicht toedlich, aber es muss im Bericht stehen -- siehe docs/sheet-writeback-SOP.md.
+        antwort["sheet_fehler"] = sheet[:300]
+    return antwort
 
 
 def rename(file_id, new_name):
@@ -118,7 +134,7 @@ def get(file_id, dest):
     return {"file": dest, "bytes": len(data)}
 
 
-def put(file_id, src):
+def put(file_id, src, content_type="application/json"):
     """Inhalt einer BESTEHENDEN Drive-Datei ersetzen (z. B. flagged_for_regeneration.json).
 
     Geht mit dem Service-Account, weil keine neue Datei entsteht und damit kein
@@ -131,9 +147,51 @@ def put(file_id, src):
         "?uploadType=media&fields=id,name&supportsAllDrives=true" % file_id,
         data=data, method="PATCH",
         headers={"Authorization": "Bearer " + tok(),
-                 "Content-Type": "application/json"})
+                 "Content-Type": content_type})
     with urllib.request.urlopen(req, timeout=120) as r:
         return json.loads(r.read())
+
+
+# Fuer doc(): irgendeine oeffentliche, von Google selbst erreichbare Datei. Der Endpunkt
+# braucht zum ANLEGEN zwingend eine URL (doPost: UrlFetchApp.fetch(req.url)), und der
+# Service-Account darf nicht anlegen ("Service Accounts do not have storage quota",
+# gemessen am 2026-12-07 im Ordner "2026-12-07 - Venosia"). Deshalb wird die Datei mit
+# diesem harmlosen Platzhalter erzeugt und ihr Inhalt direkt danach per put() ersetzt.
+# Es verlaesst dabei KEIN Text von Jeannine die Umgebung: der Platzhalter geht hin,
+# nicht der Inhalt.
+PLATZHALTER_URL = "https://www.google.com/robots.txt"
+
+
+def doc(folder_id, name, src):
+    """Textdatei in einen Drive-Ordner schreiben -- anlegen oder ueberschreiben.
+
+    Gedacht fuer das Ad-Copy-Dokument, das neben den gerenderten Ads im Lieferordner
+    liegt (docs/workflow.md Schritt 7.3). Mehrfach aufrufbar: existiert die Datei
+    schon, wird nur ihr Inhalt ersetzt, es entsteht keine zweite.
+
+    Prueft am Ende, ob in Drive wirklich steht, was geschrieben werden sollte. Was
+    dieser Aufruf zurueckgibt, ist damit belegt und nicht geraten.
+    """
+    with open(src, "rb") as f:
+        soll = f.read()
+    ex = find_child(folder_id, name, folder=False)
+    if ex:
+        fid, angelegt = ex["id"], False
+    else:
+        fid, angelegt = upload(folder_id, name, PLATZHALTER_URL)["id"], True
+    put(fid, src, content_type="text/plain; charset=utf-8")
+
+    req = urllib.request.Request(
+        "https://www.googleapis.com/drive/v3/files/%s?alt=media&supportsAllDrives=true"
+        % fid, headers={"Authorization": "Bearer " + tok()})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        ist = r.read()
+    if ist != soll:
+        raise SystemExit(
+            "Ad-Copy-Dokument %r stimmt nach dem Schreiben nicht: %d Bytes gesendet, "
+            "%d Bytes in Drive. Nicht als erledigt melden." % (name, len(soll), len(ist)))
+    return {"id": fid, "name": name, "bytes": len(ist), "angelegt": angelegt,
+            "link": "https://drive.google.com/file/d/%s/view" % fid, "verifiziert": True}
 
 
 def listing(folder_id):
@@ -148,5 +206,5 @@ if __name__ == "__main__":
     cmd, args = sys.argv[1], sys.argv[2:]
     out = {"folder": folder, "upload": upload, "rename": rename,
            "list": listing, "find": find, "children": children,
-           "get": get, "put": put}[cmd](*args)
+           "get": get, "put": put, "doc": doc}[cmd](*args)
     print(json.dumps(out, ensure_ascii=False, indent=2))

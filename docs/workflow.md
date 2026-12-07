@@ -501,6 +501,87 @@ Die eigentliche Higgsfield-Generierung passiert bereits in Schritt 5 (ein Call p
    Prompt-Texte ausgeben, Rendering überspringen (dann gibt es keine Bilddateien zum
    Hochladen).
 
+## Schritt 7.2 — Vollständigkeitsprüfung (BLOCKING, nur zählen, nichts erzeugen)
+
+**Ergänzung vom 2026-12-07. Ändert nichts an den Schritten davor** — sie zählt nur nach,
+was sie erzeugt haben.
+
+**Warum es das gibt, belegt und nicht vermutet:** J9 Zeile 223 `Rectafix` hatte 10
+verschiedene Ad-IDs, im Originale-Ordner lagen **3** Bilder. Im Lieferordner
+`2026-12-07 - Venosia` lagen **2** gerenderte Ads. Niemandem aufgefallen, weil jeder
+Schritt nur gemeldet hat, was er geschafft hat, und nie, was er schuldig geblieben ist.
+Jeannine hat es von Hand nachgezählt — genau die Arbeit, die die Routine abnehmen soll.
+
+Pro Produkt, nach dem letzten Upload:
+
+```
+python3 scripts/check_completeness.py ads <quell_ordner_id> <liefer_ordner_id> \
+    <produkt> <markt>
+```
+
+- **Exit 0** = so viele gerenderte Ads wie Quell-Bilder, plus Produktbild, plus
+  Ad-Copy-Dokument. Erst dann darf im Bericht „fertig" stehen.
+- **Exit 1** = das Skript nennt die **fehlenden Nummern**. Dann genau diese nachholen,
+  die vorhandenen **nicht** neu erzeugen (`CLAUDE.md` §3a), und die Lücke im
+  Abschlussbericht benennen. Niemals „erledigt" melden, wenn hier Exit 1 steht.
+
+Für die Quellseite gibt es dieselbe Prüfung:
+
+```
+python3 scripts/check_completeness.py originale <originale_ordner_id> <konkurrent> \
+    --soll <anzahl verschiedener Ad-IDs in J9 Spalte C>
+```
+
+## Schritt 7.3 — Ad-Copy-Dokument in den Lieferordner (Pflicht)
+
+**Ergänzung vom 2026-12-07, Vorgabe von Jeannine.** Läuft **nach** den Bildern, erzeugt
+kein Bild, verbraucht keine Higgsfield-Credits und ändert an Schritt 5 nichts.
+
+Ziel: im **selben** Lieferordner wie die gerenderten Ads liegt eine Datei
+
+```
+AD-COPY_<Produkt>_<Markt>.txt
+```
+
+mit der Ad-Copy jeder Ad — übersetzt **und lokalisiert** — durchnummeriert passend zu den
+Bildern (`AD-COPY 1` gehört zu `1_<Produkt>_<Markt>`).
+
+**Dies ist die eine erlaubte Textdatei im Lieferordner.** Schritt 8 Punkt 1 („Keine
+Textdatei im Lieferordner") bleibt für alles andere gültig, insbesondere für den
+LOCKED-STRING-Nachweis, der weiterhin **nur** in `State/` liegt.
+
+Ablauf:
+
+1. **Quell-Copy holen.** `agent/fetch_ad.js` legt pro Ad `<id>_copy.json` ab mit
+   `primary_text`, `headline`, `description`, `caption`, `cta_text`, `link_url`. Liegt
+   keine solche Datei vor (die Quelle war ein Drive-Ordner ohne Ad-Link), liest der Agent
+   die Copy aus dem Quellbild.
+2. **Modus aus der Config lesen:** `config/automation.config.json` → `ad_copy`.
+   Vorrang `modus_pro_produkt` > `modus_pro_markt` > `modus_default`.
+   - `pro_ad` — jede Ad bekommt die Copy **ihrer eigenen** Quell-Ad. Normalfall.
+   - `eine_fuer_alle` — **eine** Copy für alle Ads des Produkts (die der Quell-Ad mit der
+     niedrigsten Nummer); sie steht einmal im Dokument, mit dem Hinweis, dass sie für alle
+     gilt.
+3. **Pro Ad einen `ad-copy-uebersetzer` starten**, höchstens vier gleichzeitig. Jeder
+   bekommt: Nummer, Quell-Copy, Zielsprache, Quell-Produktname, unseren Produktnamen,
+   unsere Funnel-URL, unseren Preis. Im Modus `eine_fuer_alle` genügt **ein** Agent.
+4. **Dokument schreiben und ablegen:**
+   ```
+   python3 agent/gdrive.py doc <liefer_ordner_id> "AD-COPY_<Produkt>_<Markt>.txt" <datei>
+   ```
+   Der Aufruf legt die Datei an oder überschreibt sie, liest sie danach aus Drive zurück
+   und bricht ab, wenn der Inhalt nicht stimmt. Was er zurückgibt, ist belegt.
+5. **Im Bericht nennen:** Dateiname, Drive-Link, Modus, wie viele Ad-Copies drin sind, und
+   jede Anmerkung der Agenten.
+
+**Die Regel über allem** (gleiche Regel wie `CLAUDE.md` §1 Punkt 3a, nur für Text):
+übersetzt und lokalisiert wird **nur** Produktname, URL, Währung im Format des Zielmarkts,
+Maße, Länderbezug und Lieferversprechen. **Sonst wird nichts verändert** — nichts
+weggelassen, nichts vereinfacht, nichts umformuliert, nichts abgeschwächt. Der Ton bleibt
+genauso aggressiv wie im Original. Hält ein Agent eine Stelle für heikel, liefert er sie
+trotzdem und nennt sie unter `ANMERKUNGEN` — die Entscheidung trifft Jeannine.
+Vollständige Regel: [`.claude/agents/ad-copy-uebersetzer.md`](../.claude/agents/ad-copy-uebersetzer.md).
+
 ## Schritt 8 — Ablage & Abschluss
 
 1. Alle Bild-Outputs liegen bereits als **echte Dateien** im Tages-/Produkt-/Set-Ordner

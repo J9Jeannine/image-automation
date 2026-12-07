@@ -495,5 +495,21 @@
     "flag_file_path": "<Projektordner>/<market_code>/State/flagged_for_regeneration.json",
     "flag_key_format": "<market_code>!<Zeilennummer>!ad<N>, z.B. FRCA!56!ad8. Der Schluessel bleibt bei ad<N> -- er bezeichnet die laufende Nummer der Ad, nicht den Dateinamen. Die Datei dazu heisst <N>_<Productname>_<countrycode>.",
     "rule": "Vor jeder Ad-Generierung (Schritt 5) und vor der Produktbild-Generierung (Schritt 3): Zielordner in Drive auflisten. Existiert <N>_<Productname>_<countrycode> (bzw. _produktbild.jpg) bereits UND steht der zugehoerige Key nicht in flagged_for_regeneration.json -> NICHT neu generieren, vorhandene Datei stehen lassen und fuer Schritt 8 als bereits erledigt zaehlen. Fehlt die Datei ODER steht der Key in flagged_for_regeneration.json -> generieren (bzw. neu generieren), danach den Key aus flagged_for_regeneration.json entfernen. Faellt die Sprach-QA (Schritt 7.5) bei einem Bild durch -> Key in flagged_for_regeneration.json EINTRAGEN statt nur im Bericht zu vermerken, damit ein spaeterer Lauf genau dieses eine Bild nachholt. Siehe docs/workflow.md Schritt 2b."
+  },
+  "ad_copy": {
+    "_comment": "Ad-Copy-Dokument im Lieferordner. Ergaenzung vom 2026-12-07, Vorgabe von Jeannine. Aendert NICHTS an der Bilderzeugung -- der Block wird erst NACH dem letzten Bild gelesen. Ablauf: docs/workflow.md Schritt 7.3.",
+    "aktiv": true,
+    "dateiname": "AD-COPY_<produkt>_<markt>.txt",
+    "ablage": "derselbe Lieferordner wie die gerenderten Ads",
+    "modus_default": "pro_ad",
+    "modus_werte": {
+      "pro_ad": "Jede Ad bekommt die Copy IHRER eigenen Quell-Ad. Normalfall.",
+      "eine_fuer_alle": "Eine einzige Copy fuer alle Ads des Produkts: die der Quell-Ad mit der niedrigsten Nummer. Im Dokument steht sie einmal, mit dem Hinweis, dass sie fuer alle gilt."
+    },
+    "modus_pro_markt": {},
+    "modus_pro_produkt": {},
+    "_so_aenderst_du_es": "Vorrang: modus_pro_produkt > modus_pro_markt > modus_default. Jeannine sagt den Wunsch im Chat, Claude tragt ihn hier ein und pusht -- ein Chat allein wirkt nicht, weil die Routine nachts unbeaufsichtigt laeuft und nur das Repo liest.",
+    "quelle_der_copy": "agent/fetch_ad.js schreibt pro Ad <id>_copy.json mit primary_text, headline, description, caption, cta_text, link_url. Liegt die Datei nicht vor (Quelle war ein Drive-Ordner ohne Ad-Link), liest der Agent die Copy aus dem Quellbild.",
+    "regel": "Uebersetzt UND lokalisiert: Produktname, URL, Waehrung im Format des Zielmarkts, Masse, Landbezug, Lieferversprechen. SONST nichts aendern -- nichts weglassen, nichts vereinfachen, nichts abschwaechen, gleiche Aggressivitaet wie das Original. Vollstaendig: .claude/agents/ad-copy-uebersetzer.md"
   }
 }
