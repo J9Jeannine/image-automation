@@ -18,6 +18,7 @@ import json, os, re, sys, urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gauth
+import afterlib
 
 J9 = "1WPH4WUGJ8O1GqGOhtydJ4lt2Lind5TqO2TwGF8U2Epo"
 FUNNEL = "1SkD7jrC-othtbwTYyz1VCK1HPIkEKHxc_hSAvRp2iL8"
@@ -95,17 +96,22 @@ def j9_new(baseline=BASELINE):
             continue
         row = row + [""] * (4 - len(row))
         name, urls, links, insheet = row[:4]
-        ids = []
-        for m in re.finditer(r"[?&]id=(\d+)", links or ""):
-            if m.group(1) not in ids:          # J9 enthaelt gelegentlich Dubletten
-                ids.append(m.group(1))
-        if not (name or "").strip() and not ids:
+        # Spalte C enthaelt zwei Linkarten: Facebook-Ad-Library (?id=<ziffern>)
+        # und seit Dezember 2026 auch AfterLib (app.afterlib.com/ads/<uuid>).
+        # Beide sind richtig. afterlib.ad_ids() loest die AfterLib-Links ueber
+        # config/afterlib_map.json in Facebook-IDs auf und behaelt dabei die
+        # Reihenfolge der Zelle -- danach ist alles eine gewoehnliche Ad-ID und
+        # die bestehende Routine aendert sich nicht. Was die Map nicht kennt,
+        # kommt als afterlib_unresolved heraus und wird NICHT verschwiegen.
+        ids, unresolved = afterlib.ad_ids(links)
+        if not (name or "").strip() and not ids and not unresolved:
             continue
         out.append({
             "row": i,
             "competitor": (name or "").strip(),
             "urls": [u.strip() for u in (urls or "").split("\n") if u.strip()],
             "ad_ids": ids,
+            "afterlib_unresolved": unresolved,
             "in_sheet": (insheet or "").strip(),
         })
     return out
@@ -187,7 +193,11 @@ def offen(originale_id=None):
     fu = funnel()
     out = []
     for z in j9_new(baseline=0):          # alle Zeilen, gefiltert wird unten
-        if not z["ad_ids"]:
+        # Eine Zeile mit NUR unaufgeloesten AfterLib-Links faellt hier NICHT
+        # heraus. Sonst verschwindet sie lautlos aus der Arbeitsliste -- genau
+        # so sind am 2026-12-08 die J9-Zeilen 225 bis 228 unbemerkt liegen
+        # geblieben. Sie kommt mit auf die Liste, und der Lauf meldet sie.
+        if not z["ad_ids"] and not z["afterlib_unresolved"]:
             continue
         kand = [f for f in fu
                 if any(norm(u) == norm(f["competitor_url"]) for u in z["urls"])]
@@ -204,13 +214,18 @@ def offen(originale_id=None):
             bilder = [x for x in gdrive.listing(vorhanden["id"])
                       if x.get("mimeType", "").startswith("image/")]
         neu = z["row"] > BASELINE
-        unvollstaendig = bool(vorhanden) and len(bilder) < len(z["ad_ids"])
+        unvollstaendig = (bool(vorhanden)
+                          and len(bilder) < len(z["ad_ids"]) + len(z["afterlib_unresolved"]))
         if not (neu or unvollstaendig):
             continue
         out.append({
             "j9_row": z["row"], "competitor": z["competitor"],
             "tab": f["tab"], "funnel_row": f["row"], "our_name": f["our_name"],
-            "ad_ids": z["ad_ids"], "soll": len(z["ad_ids"]),
+            "ad_ids": z["ad_ids"],
+            # soll zaehlt die unaufgeloesten mit: sonst meldet
+            # check_completeness.py "vollstaendig", obwohl Ads fehlen.
+            "soll": len(z["ad_ids"]) + len(z["afterlib_unresolved"]),
+            "afterlib_unresolved": z["afterlib_unresolved"],
             "ordner_name": ordner_name,
             "ordner_id": vorhanden["id"] if vorhanden else None,
             "bilder_vorhanden": len(bilder),

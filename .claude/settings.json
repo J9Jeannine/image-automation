@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "mcp__AfterLib__get_ad",
+      "mcp__AfterLib__get_ad_by_link",
+      "mcp__AfterLib__get_account",
+      "mcp__AfterLib__search_ads",
+      "mcp__AfterLib__search_pages",
+      "mcp__AfterLib__get_page",
+      "mcp__Google_Sheets__get_values",
+      "mcp__Google_Sheets__get_spreadsheet",
+      "mcp__Google_Drive__search_files",
+      "mcp__Google_Drive__get_file_metadata",
+      "mcp__Google_Drive__read_file_content",
+      "mcp__Google_Drive__download_file_content",
+      "mcp__Higgsfield__generate_image",
+      "mcp__Higgsfield__upscale_image",
+      "mcp__Higgsfield__media_upload",
+      "mcp__Higgsfield__balance",
+      "mcp__Higgsfield__estimate_image_cost",
+      "mcp__Higgsfield__jobs_wait",
+      "mcp__Higgsfield__show_generation_by_ids",
+      "Bash(python3 scripts/*)",
+      "Bash(python3 agent/*)",
+      "Bash(node agent/*)",
+      "Bash(curl *)",
+      "Bash(git *)",
+      "Read",
+      "Edit(/home/user/image-automation/**)",
+      "Edit(/tmp/claude-0/**)"
+    ]
+  }
+}

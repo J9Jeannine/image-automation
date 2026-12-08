@@ -1,0 +1,11 @@
+{
+  "_comment": "AfterLib-UUID -> Meta-Ad-Library-ID. Siehe agent/afterlib.py. Jeannine traegt in J9 Spalte C beide Linkarten ein; die bestehende Bildroutine kennt nur Facebook-IDs, deshalb wird hier uebersetzt. Nie raten, nie ueberschreiben: eine UUID, die hier fehlt, meldet die Routine als afterlib_unresolved.",
+  "ads": {
+    "019d1566-589f-7a85-b1c0-7165daf4270b": "804298235508747",
+    "01a1e828-330f-76c6-b1ba-48381e4c824c": "2206726813245056"
+  },
+  "notizen": {
+    "019d1566-589f-7a85-b1c0-7165daf4270b": "J9 226 onesmartfrid, aufgeloest 2026-12-08 ueber AfterLib get_ad",
+    "01a1e828-330f-76c6-b1ba-48381e4c824c": "J9 225 Red skin, aufgeloest 2026-12-08 ueber AfterLib get_ad"
+  }
+}
