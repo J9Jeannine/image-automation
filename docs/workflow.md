@@ -64,6 +64,118 @@ laut `config/automation.config.json` → `cadence` (Default: täglich).
 
 ## Schritt 2 — Sheet lesen & neue Ad-Links finden
 
+### Schritt 2.0 — ZUERST: neue Links aus dem J9 Success Sheet holen (BLOCKING, vor allem anderen in Schritt 2)
+
+**Neu am 2026-12-08. Vorgabe von Jeannine, wörtlich:**
+
+> *„Wenn ich die Routine starte, sollen auch die Links geguckt werden. Welche neuen Links
+> haben wir denn in diesem General Success Sheet, die jetzt gepackt werden müssen in
+> diesen Folder, damit die dann eben übersetzt werden können. Und das passiert eben
+> nicht. … Die Agenten sollen noch an die Routine angeknüpft werden: wenn die Routine
+> startet, laufen die Agenten erstmal zuerst. Die gucken, okay, welche neuen Links müssen
+> reingetan werden."*
+
+**Das lief vorher nur im Trigger `COMPETITOR ADS` (05:23) und sonst nirgends.** Startet
+jemand die Routine selbst, findet dieser Lauf nur, was im Funnel Sheet schon als
+Kommentar-Thread steht — neue Produkte aus dem J9 Success Sheet sieht er nicht, ihre
+Original-Bilder liegen in keinem Ordner, und es gibt nichts zu übersetzen. Deshalb ist
+das jetzt **Teil der Haupt-Routine** und läuft vor allem anderen in Schritt 2.
+
+**Es wird dafür kein einziges Bild gerendert und kein Higgsfield-Credit verbraucht.**
+
+1. **Arbeitsliste holen:**
+
+   ```bash
+   cd /home/user/image-automation && python3 agent/gsheets.py offen
+   python3 agent/gsheets.py uebersprungen
+   ```
+
+   `offen` liefert fertig zugeordnet, was zu tun ist: Zeilen, die **neu** sind
+   (J9 > Baseline 223) **oder** deren Originale-Ordner unvollständig ist. Pro Eintrag:
+   `tab`, `funnel_row`, `our_name`, `competitor`, `ad_ids`, `afterlib_unresolved`,
+   `soll`, `ordner_name`, `ordner_id`, `bilder_vorhanden`, `grund`.
+   `uebersprungen` nennt jede neue J9-Zeile, die `offen` liegen gelassen hat, mit Grund.
+   **Jeder Eintrag kommt in den Bericht**, zugeordnet wird dort nichts.
+
+   **Die Liste wird nicht erweitert** und keine alte Zeile nachgeladen: eine Regel
+   „Ad-Link-Spalte ist leer" hätte am 2026-12-07 **123 Zeilen mit rund 900 Ad-IDs**
+   erfasst — die ganze Historie, die Jeannine von Hand gemacht hat. Ausdrücklich nicht
+   gewollt.
+
+2. **Zuordnung gegenprüfen:** pro Eintrag ein Agent `zeilen-matcher` mit J9-Zeile,
+   Spalte A und B. Widerspricht er dem Eintrag aus Punkt 1, wird **nichts** zugeordnet
+   und der Widerspruch gemeldet. Nie raten.
+
+3. **Beide Linkformen in J9 Spalte C sind richtig:**
+   `https://www.facebook.com/ads/library/?id=<ziffern>` und, seit Dezember 2026,
+   `https://app.afterlib.com/ads/<uuid>`. `agent/afterlib.py` übersetzt die UUID über
+   `config/afterlib_map.json` in die Meta-Ad-Library-ID; das passiert in `offen` von
+   selbst. Steht etwas in `afterlib_unresolved`, ist das **kein** Grund zu überspringen,
+   sondern ein Befund für den Bericht — die Zeile wird mit den bekannten IDs abgearbeitet.
+   Das AfterLib-Vorschaubild ist 600 × 600 px und verletzt §2a; gebraucht wird allein die ID.
+
+4. **Bilder und Copy holen — GEDROSSELT.** Pro Zeile EIN Agent `ad-bild-holer`:
+
+   ```bash
+   bash agent/fetch_ads.sh /tmp/ads/<j9_row> <ad_id_1> <ad_id_2> ...
+   ```
+
+   Das Skript nimmt höchstens 3 gleichzeitig und wiederholt Fehlschläge einzeln, bis zu
+   drei Runden. **Keinen Agenten pro Link starten und nichts mit mehr Parallelität** — am
+   2026-12-07 gemessen: 8 gleichzeitige Abrufe ließen 6 im Bot-Schutz hängen, dieselben
+   einzeln liefen durch (§3c).
+
+5. **Ordner anlegen bzw. ergänzen und hochladen**, in der Reihenfolge der Links aus J9
+   Spalte C, ab 1 durchnummeriert (ein Karussell belegt mehrere Nummern):
+
+   ```bash
+   python3 agent/gdrive.py folder <drive.originale_folder_id> "<ordner_name>"
+   python3 agent/gdrive.py upload <ordner_id> "<n>_<Konkurrent>_comp.jpg" "<original_image_url>"
+   ```
+
+   Ist `ordner_id` schon gesetzt, diesen nehmen und **nur ergänzen**: vorhandene Dateien
+   nicht erneut hochladen, nicht überschreiben. Von Jeannine gelöschte Quellbilder bleiben
+   gelöscht, die Lücke in der Nummerierung ist kein Fehler.
+
+6. **Quell-Copy mitspeichern — Pflicht.** Die Ad-Copy steht nur in der Werbebibliothek und
+   die Links verfallen; Schritt 7.3 braucht sie später:
+
+   ```bash
+   python3 agent/build_quellcopy.py /tmp/ads/<j9_row> /tmp/ads/<j9_row>/quellcopy.json <ad_id> ...
+   python3 agent/gdrive.py doc <ordner_id> "QUELL-COPY_<Konkurrent>.json" /tmp/ads/<j9_row>/quellcopy.json
+   ```
+
+7. **Vollständigkeit prüfen — blockierend:**
+
+   ```bash
+   python3 scripts/check_completeness.py originale <ordner_id> "<Konkurrent>" --soll <soll>
+   ```
+
+   Exit 1 nennt die fehlenden Nummern: einmal über Punkt 4 erneut versuchen, danach im
+   Bericht benennen. **Nie „erledigt" melden, wenn hier Exit 1 steht.**
+
+8. **Ad-Link-Spalte schreiben** (nur wenn Punkt 7 Exit 0 ergab oder mindestens ein Bild
+   hochgeladen wurde):
+
+   ```bash
+   python3 agent/gsheets.py write-m "<tab>" <funnel_row> <ordner_id> "<Konkurrent>"
+   ```
+
+   Ein Link, Anzeigetext der Konkurrenzname, wie die Zeilen darüber. **Die Spalte ist
+   nicht überall `M`** — in `ZA` ist es `N`; das Skript wählt sie selbst, nie vorgeben.
+   War sie schon gefüllt, nicht überschreiben.
+
+**Erst danach** weiter mit dem Rest von Schritt 2. Die so neu gefüllte Ad-Link-Spalte ist
+ab sofort eine gültige Quelle für diesen Lauf — die Zeile wird also im selben Lauf
+übersetzt und gerendert, nicht erst morgen.
+
+Fehlt ein Agent (`Agent type '<name>' not found`), wird er **nicht** nachgebaut: als
+ersten Punkt des Berichts melden und die Zeile mit ausdrücklichem Hinweis ohne ihn
+abarbeiten (§2d).
+
+Der Trigger `COMPETITOR ADS` (05:23) bleibt als Netz darunter und tut dasselbe; er ist
+nicht mehr die **einzige** Stelle.
+
 > **ZWEI QUELLEN, VERSCHIEDENE SPALTEN — nicht vermischen.**
 > Dieser Schritt 2 beschreibt die **Markt-Tabs `FI`, `FRCA`, `ZA` und `NL/BE new`**:
 > Kommentare auf Spalte **M**, Produktname aus **G**, Rückschreiben nach **L/N/O/P**.

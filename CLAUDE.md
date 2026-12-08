@@ -60,8 +60,12 @@ niemand korrigiert sie. Vier Weckuhren sind kein Ablauf.
 
 | | |
 |---|---|
-| **vorher** | `docs/workflow.md` **Schritt 4a** — Originale-Ordner und `QUELL-COPY_*.json` prüfen und, wenn unvollständig, **in diesem Lauf** mit `agent/fetch_ads.sh` nachholen |
+| **zuerst** | `docs/workflow.md` **Schritt 2.0** — `gsheets.py offen` und `uebersprungen`, `zeilen-matcher` zum Gegenprüfen, `fetch_ads.sh` für die **neuen** Links aus dem J9 Success Sheet, Originale-Ordner anlegen/ergänzen, `QUELL-COPY_*.json`, `write-m` in die Ad-Link-Spalte. **Das ist der Schritt, der neue Produkte überhaupt erst sichtbar macht.** Ohne ihn findet der Lauf nur, was im Funnel Sheet schon als Kommentar steht. |
+| **dann** | `docs/workflow.md` **Schritt 4a** — Originale-Ordner und `QUELL-COPY_*.json` einer Zeile prüfen und, wenn unvollständig, **in diesem Lauf** nachholen |
 | **nachher** | `docs/workflow.md` **Schritt 7.5** — pro Bild ein `bild-pruefer`, abgelehnte im selben Lauf nachrendern (max. 3 Versuche), Rest in `flagged_for_regeneration.json` |
+
+Eine Zeile, deren Links Schritt 2.0 gerade eingetragen hat, wird **im selben Lauf**
+übersetzt und gerendert — nicht erst am nächsten Morgen.
 
 Der `bild-pruefer` bekommt **nie** den Bildprompt. Deshalb ist seine Prüfung auch im
 selben Lauf gültig: ein Unter-Agent hat den Prompt nicht gesehen und liest im Bild nicht,
