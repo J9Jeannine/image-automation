@@ -1,4 +1,5 @@
 {
+  "_ZUERST": "ZUERST 'CLAUDE.md' VOLLSTAENDIG LESEN, dann 'docs/workflow.md' ab der ersten Zeile. CLAUDE.md hat Vorrang vor dem am Trigger gespeicherten Prompt. Der Prompt von 'Image creation' nennt CLAUDE.md nicht und ist in zwei Punkten veraltet: facebook.com ist NICHT blockiert (CLAUDE.md 3c -- agent/fetch_ad.js nehmen, NIE den Nutzer fragen), und jeder Lauf macht alle drei Teile selbst: TEIL 1 = workflow.md Schritt 2.0 (neue J9-Links holen), TEIL 2 = Schritt 1-8 (rendern), TEIL 3 = Schritt 7.5 (bild-pruefer und copy-zuordnungs-pruefer, abgelehnte im selben Lauf nachrendern). CLAUDE.md 0a.",
   "_comment": "Datenquelle ist das bestehende 'Funnel Sheet' in Google Drive (nicht eine freie Meta-Ad-Library-Suche). Ad-Library-Links stehen als Zell-KOMMENTARE (inkl. Antworten) auf Spalte M, nicht als Zellwerte. Siehe docs/workflow.md Schritt 0-2 fuer den vollen Ablauf.",
   "sheet": {
     "id": "1SkD7jrC-othtbwTYyz1VCK1HPIkEKHxc_hSAvRp2iL8",

@@ -1,5 +1,11 @@
 # SOP — Uploading full-quality images to Drive (THIS WORKS — it has been done)
 
+> **⛔ Vorher `CLAUDE.md` lesen, vollständig.** Der am Trigger gespeicherte Prompt nennt
+> diese Datei, aber nicht `CLAUDE.md` — und `CLAUDE.md` hat Vorrang vor ihm. Dort steht
+> unter §0a, dass **jeder** Lauf alle drei Teile selbst macht: `docs/workflow.md`
+> Schritt 2.0 (neue J9-Links holen) → Schritt 1–8 (rendern) → Schritt 7.5 (prüfen und
+> im selben Lauf korrigieren). Der Trigger-Prompt beschreibt nur den mittleren Teil.
+
 **Read this first, future session.** If you are about to tell the user that uploading real
 image files to Google Drive "isn't possible", "can't be done with the available access",
 "the base64 channel is too small", or that you must "fall back to a markdown file with

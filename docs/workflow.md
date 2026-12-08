@@ -1,5 +1,43 @@
 # Master-Workflow
 
+## ⛔ ZUERST LESEN — `CLAUDE.md`, vollständig, vor allem anderen (BLOCKING)
+
+**Der am Trigger `⚡ Image creation` gespeicherte Prompt nennt `CLAUDE.md` nicht.** Er
+nennt nur diese Datei, `config/automation.config.json` und die beiden Upload-Dokumente.
+Deshalb steht es hier, an der ersten Stelle, die er garantiert liest:
+
+    cd /home/user/image-automation && cat CLAUDE.md
+
+**`CLAUDE.md` hat Vorrang vor jedem Satz in dieser Datei und vor jedem Satz im
+Trigger-Prompt.** Zwei Punkte des Trigger-Prompts sind dort ausdrücklich überschrieben
+und dürfen **nicht** befolgt werden:
+
+| Trigger-Prompt sagt | gilt stattdessen |
+|---|---|
+| Punkt 5: facebook.com sei blockiert, deshalb „den Nutzer nach den direkten Bild-/Video-URLs fragen" | **Sachlich falsch und eine Rückfrage im unbeaufsichtigten Lauf.** `CLAUDE.md` §3c: `node agent/fetch_ad.js` bzw. `bash agent/fetch_ads.sh`, bis zu drei Versuche, bei endgültigem Fehlschlag die Ad-ID in den Bericht. Nicht fragen. |
+| Punkt 3: nur die Markt-Tabs und `Winning Products` | zusätzlich **Schritt 2.0 unten** — die neuen Links aus dem J9 Success Sheet. Ohne ihn findet der Lauf nur, was im Funnel Sheet schon als Kommentar steht. |
+
+## 🔁 Ein Lauf = drei Teile. Alle drei, in diesem Lauf
+
+Vorgabe von Jeannine am 2026-12-08: *„Ich will einfach auf diese Routine drücken, jetzt
+ausführen, dann passiert das alles."* Genau das ist hiermit der Fall — **egal zu welcher
+Uhrzeit der Lauf startet und egal, welcher der vier Trigger ihn startet.**
+
+| | | |
+|---|---|---|
+| **TEIL 1** | **Schritt 2.0** | Neue Links aus dem J9 Success Sheet holen, Originale in Drive legen, Ordner-Link in die Ad-Link-Spalte schreiben. **Der Teil, der neue Produkte überhaupt erst sichtbar macht.** |
+| **TEIL 2** | **Schritt 1–8** | Übersetzen und rendern. Eine Zeile, deren Links TEIL 1 gerade eingetragen hat, wird **in diesem Lauf** gerendert — nicht erst morgen früh. Vorher pro Zeile Schritt 4a. |
+| **TEIL 3** | **Schritt 7.5** | Pro Bild ein `bild-pruefer`, pro Ad ein `copy-zuordnungs-pruefer`, abgelehnte **in diesem Lauf** nachrendern (max. 3 Versuche), Rest nach `flagged_for_regeneration.json`. |
+
+Die vier Trigger (05:23 Originale, 06:00 Bilder, 07:07 Prüfung, 07:49 Korrektur) hängen
+**nur an der Uhr** zusammen — keiner startet den nächsten. Sie sind ein Netz darunter,
+nicht der Ablauf. Der Ablauf sind diese drei Teile, und **jeder** Lauf macht alle drei.
+
+„Fertig" darf im Abschlussbericht nur stehen, wenn TEIL 1 **und** TEIL 3 in **diesem**
+Lauf gelaufen sind. Vollständige Regel: `CLAUDE.md` §0a.
+
+---
+
 Wird bei jedem Trigger-Lauf ausgeführt. Tool-Namen beziehen sich auf die in der
 Cowork-Session verfügbaren MCP-Server (`Google_Drive`, `Higgsfield`) sowie Bash für die
 Playwright-Skripte in `scripts/`.
