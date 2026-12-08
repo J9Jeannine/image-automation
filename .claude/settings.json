@@ -23,12 +23,27 @@
       "mcp__Higgsfield__show_generation_by_ids",
       "Bash(python3 scripts/*)",
       "Bash(python3 agent/*)",
+      "Bash(python3 -c *)",
       "Bash(node agent/*)",
+      "Bash(bash agent/*)",
+      "Bash(bash scripts/*)",
+      "Bash(cd /home/user/image-automation && git *)",
+      "Bash(cd /home/user/image-automation && python3 *)",
+      "Bash(cd /home/user/image-automation && node *)",
+      "Bash(cd /home/user/image-automation && bash *)",
       "Bash(curl *)",
       "Bash(git *)",
+      "Bash(ls *)",
+      "Bash(mkdir *)",
+      "Bash(cat /tmp/*)",
       "Read",
+      "Glob",
+      "Grep",
       "Edit(/home/user/image-automation/**)",
-      "Edit(/tmp/claude-0/**)"
+      "Edit(/tmp/claude-0/**)",
+      "Edit(/tmp/**)",
+      "Write(/tmp/claude-0/**)",
+      "Write(/tmp/**)"
     ]
   }
 }

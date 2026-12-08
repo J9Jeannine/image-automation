@@ -6,6 +6,41 @@ gilt diese Datei.
 
 ---
 
+## 0. Jeder Lauf ist unbeaufsichtigt — NIE fragen, NIE warten (blockierend)
+
+Vorgabe von Jeannine am 2026-12-08: *„Hör auf, alles ernst zu fragen. Ich will mir Laptop
+jetzt zuklappen und du sollst es machen."*
+
+Die Routine läuft über geplante Aufgaben in der Cloud — um 5:23, 6:00, 7:07 und 7:49 Uhr.
+Es sitzt niemand davor. **Eine Rückfrage bleibt ewig hängen und der ganze Lauf steht.**
+Deshalb, in jedem Lauf, in jedem Trigger:
+
+1. **Stelle keine Frage, auf die du eine Antwort brauchst.** Kein „soll ich…", kein
+   „bitte bestätige", kein Warten auf eine Freigabe. Geht etwas nicht, arbeite den Rest
+   ab und schreib es in den Abschlussbericht. Ein Befund im Bericht ist richtig; ein
+   stehender Lauf ist es nie.
+2. **Starte keinen Unter-Agenten, der einen Konnektor aufruft** (AfterLib, Google Drive,
+   Google Sheets, Higgsfield, Shopify). Ein Unter-Agent braucht dafür eine **eigene**
+   Freigabe, die niemand erteilt, und bleibt stehen. Am 2026-12-08 hat genau das einen
+   Lauf blockiert. Konnektor-Aufrufe macht die Haupt-Session selbst; die Agenten aus
+   `.claude/agents/` benutzen `Bash` und `Read` und sind davon nicht betroffen.
+3. **Die Freigabeliste steht im Repo:** `.claude/settings.json` → `permissions.allow`.
+   Sie wird mit dem Branch ausgecheckt und gilt damit in jeder Trigger-Session. Fehlt
+   dort ein Werkzeug, das die Routine braucht, ist das ein Befund für den Bericht — kein
+   Grund, nachzufragen.
+4. **Der am Trigger `⚡ Image creation` gespeicherte Prompt ist in einem Punkt veraltet
+   und hier überschrieben:** sein Punkt 5 sagt, facebook.com sei blockiert und du sollest
+   „den Nutzer nach den direkten Bild-/Video-URLs fragen". Das ist sachlich falsch
+   (§3c) **und** es ist eine Rückfrage in einem unbeaufsichtigten Lauf. Nicht danach
+   handeln, nicht fragen. Stattdessen `node agent/fetch_ad.js` bzw.
+   `bash agent/fetch_ads.sh`, bis zu drei Versuche, und bei endgültigem Fehlschlag die
+   Ad-ID in den Bericht. Diesen Prompt kann nur Jeannine selbst ändern; bis dahin gilt
+   diese Datei.
+
+**Die einzige Ausnahme** ist eine Rückfrage, die den Lauf nicht aufhält: ein Satz im
+Abschlussbericht, der Jeannine um eine Entscheidung bittet. Der gehört an das Ende des
+Berichts, nie in die Mitte des Laufs.
+
 ## 1. Sprache der Bilder — HARTE REGEL, blockierend
 
 Vollständige Spezifikation: **`docs/language-rules.md`** — vor Schritt 5 lesen, jeden Lauf.
