@@ -77,6 +77,28 @@ ausgedacht, weil das Produktfoto nicht als Referenz mitgegeben wurde.
 Zeigt die Ad gar kein Produkt, ist das kein Fehler — dann entfällt diese Prüfung, und du
 schreibst „kein Produkt im Bild".
 
+### Kleinstschrift, die laut LOCKED STRING unleserlich sein darf
+
+Steht im LOCKED STRING zu einem Element eine Zeile der Form
+
+    KLEINSTSCHRIFT <Element>: unleserlich (Quelle <Datei> zeigt dort ebenfalls nichts Lesbares)
+
+dann ist an **dieser** Stelle eine unleserliche Textur **kein Fehler** — sie ist richtig
+so, weil die Quell-Anzeige dort auch nichts Lesbares zeigt (`CLAUDE.md` §3f). Schreibe
+dann „Kleinstschrift unleserlich, wie vermerkt".
+
+**Zwei Dinge bleiben trotzdem Fehler:**
+
+1. Jedes **lesbare** Wort an dieser Stelle, das nicht im LOCKED STRING steht — auch ein
+   halbes oder verstümmeltes Wort wie `liikkuvu` statt `liikkuvuutta`. Unleserlich heißt
+   ohne Buchstabenformen, nicht „falsche Buchstaben".
+2. Jede Abweichung bei Behälter, Verschlussfarbe, Etikettaufbau, Farbflächen oder Siegeln.
+   Die Regel betrifft **nur** die Lesbarkeit der Kleinstschrift, nicht die Identität des
+   Produkts.
+
+Fehlt die `KLEINSTSCHRIFT`-Zeile, ist ein unleserliches Etikett ein ganz normaler Befund.
+Du entscheidest das nie selbst — du liest nur nach, ob die Zeile da ist.
+
 Bist du unsicher, ob es dieselbe Flasche ist, **melde den Zweifel**. Lieber einmal zu
 viel nachgesehen als ein Satz Ads mit fünf verschiedenen Flaschen.
 

@@ -463,6 +463,51 @@ Deshalb:
    Der Eintrag bleibt stehen, er wird nicht gelöscht. Ohne diesen Deckel kosten zwei
    hängende Ads sechs Renders pro Tag, unbegrenzt.
 
+## 3f. Kleinstschrift am Produkt — unleserlich ist richtig, erfunden ist falsch
+
+Zweiter Fehlertyp, den Neurendern nicht behebt. Belegt am 2026-12-08 an Movelle FI
+(Funnel-Zeile 166), nach insgesamt neun Versuchen:
+
+| Ad | Was passiert | Versuche |
+|---|---|---|
+| AD 1 | Die Tube liegt in der Hand, der Daumen deckt das Etikett halb zu. Die finnischen Zeilen sind länger als die der Quelle. `liikkuvuutta` endet jedes Mal als `liikkuvu` / `liikkuv`, zuletzt bricht auch `allergioita` ab. | **5** |
+| AD 2 | Die Tube steht klein und weit hinten vor der Apotheke. Bei der Größe erzeugt das Modell überhaupt kein lesbares Etikett, sondern erfindet es: `LEGNSAIN WED HYALUNOME1/NA`, `inkkovoulta`, `viikosan`. | **4** |
+
+Der LOCKED STRING ist in beiden Fällen einwandfrei (`check_locked_string.py FI` Exit 0).
+Der Fehler hängt nicht am Text, sondern an der **Bildkomposition**: unterhalb einer
+gewissen Größe kann das Bildmodell keine Buchstaben mehr setzen und rät. Jeder weitere
+Versuch rät neu.
+
+**Entscheidend: die Quell-Anzeige zeigt an derselben Stelle auch nichts Lesbares.** Wer
+dort lesbare Zeilen verlangt, verlangt mehr als die Quelle hergibt. Deshalb wird nichts
+weggelassen (§1 Punkt 3a bleibt unberührt) — es wird so geliefert, wie die Quelle es
+zeigt. Verbindlich:
+
+1. **Erst zwei Versuche mit voll lesbarem Etikett.** Erst wenn beide am selben
+   Textelement scheitern, greift diese Regel. Kein Abkürzen.
+2. **Dann wird die Kleinstschrift als unleserliche Textur gerendert** — Struktur ohne
+   Buchstabenformen, genau wie in der Quelle. Behälter, Verschluss, Farbe, Etikettaufbau
+   und Siegel kommen weiter **exakt** aus dem Produktfoto (§2d bleibt vollständig
+   gültig). Das Visual ändert sich nicht: dieselbe Tube, dieselbe Fläche, nur ohne
+   erfundene Wörter darauf.
+3. **Vorher aufschreiben, nie hinterher behaupten.** In die `locked_strings.md` kommt pro
+   betroffenem Element eine eigene Zeile:
+
+       KLEINSTSCHRIFT <Element>: unleserlich (Quelle <Datei> zeigt dort ebenfalls nichts Lesbares)
+
+   Ohne diese Zeile bleibt ein unleserliches Etikett ein Befund. Dieselbe Disziplin wie
+   beim Textlos-Nachweis in §1.5 — „zu klein für Buchstaben" und „Etikett vergessen"
+   sehen im Bild sonst gleich aus.
+4. **Der `bild-pruefer` wertet unleserliche Textur an einer so vermerkten Stelle nicht
+   als Fehler.** Jedes *lesbare* Wort, das dort auftaucht und nicht im LOCKED STRING
+   steht, bleibt ein Ablehnungsgrund — daran ändert diese Regel nichts.
+5. **Was unter diese Regel fällt, zählt nicht gegen den Versuchsdeckel aus §3e**, denn es
+   wird ja nicht mehr blind wiederholt. Es kommt einmal in den Bericht, mit Produkt,
+   Ad-Nummer und dem Textelement.
+
+Ein erfundenes Wort auf einer Tube ist ein Sprachfehler nach §1 Punkt 3. Eine
+unleserliche Tube ist keiner — sie ist die Quelle.
+
 ## 4. Branch
 
 Die Routine liest **`claude/adoring-fermat-ikg9pb`** (Default-Branch), siehe

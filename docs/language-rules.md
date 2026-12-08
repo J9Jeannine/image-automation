@@ -160,6 +160,43 @@ Eine Übersetzung ist eine Übersetzung, keine Bearbeitung. Verbindlich:
    vollständig übersetzen, liefern und die Stelle im Abschlussbericht benennen. Die
    Entscheidung, etwas wegzulassen, trifft Jeannine, nicht die Routine.
 
+## 2b. Kleinstschrift am Produkt — unleserlich ist richtig, erfunden ist falsch
+
+Eng verwandt mit 2a und ausdrücklich **keine** Ausnahme davon. Vollständige Regel mit den
+Belegen: `CLAUDE.md` §3f.
+
+Es gibt Quell-Kompositionen, in denen das Produkt so klein oder so verdeckt steht, dass
+**die Quell-Anzeige selbst dort nichts Lesbares zeigt** — eine Tube in der Hand, halb vom
+Daumen gedeckt; ein Produkt weit hinten im Bild. Verlangt man dort ein voll lesbares
+Etikett, verlangt man mehr, als die Quelle hergibt, und das Bildmodell rät: es schreibt
+abgeschnittene Wörter (`liikkuvu` statt `liikkuvuutta`) oder erfindet ganze Zeilen
+(`LEGNSAIN WED HYALUNOME1/NA`). Beides sind Verstöße gegen 1a und gegen `CLAUDE.md` §1
+Punkt 3 — und sie wiederholen sich bei jedem Versuch, weil die Ursache die Bildgröße ist
+und nicht der Text.
+
+Deshalb, in dieser Reihenfolge:
+
+1. **Zwei Versuche mit voll lesbarem Etikett.** Scheitern beide am selben Textelement,
+   gilt Punkt 2.
+2. Die Kleinstschrift wird als **unleserliche Textur** gerendert — Struktur ohne
+   Buchstabenformen, so wie die Quelle es zeigt. Das Visual bleibt identisch (2a Punkt 3):
+   dieselbe Tube an derselben Stelle, dieselbe Fläche, nur ohne erfundene Wörter darauf.
+   Behälter, Verschluss, Etikettaufbau und Siegel kommen weiter exakt aus dem Produktfoto.
+3. **Vorher** kommt in die `locked_strings.md` eine eigene Zeile pro betroffenem Element:
+
+       KLEINSTSCHRIFT <Element>: unleserlich (Quelle <Datei> zeigt dort ebenfalls nichts Lesbares)
+
+   Ohne sie bleibt ein unleserliches Etikett ein Befund — dieselbe Disziplin wie der
+   Textlos-Nachweis in Abschnitt 1b. Nachträglich behauptet gilt sie nie.
+4. Der `bild-pruefer` wertet unleserliche Textur an einer so vermerkten Stelle nicht als
+   Fehler. **Ein lesbares Wort, das nicht im LOCKED STRING steht, bleibt überall ein
+   Ablehnungsgrund** — auch ein verstümmeltes. Unleserlich heißt ohne Buchstabenformen,
+   nicht „falsche Buchstaben".
+
+Diese Regel gilt **nur** für Kleinstschrift auf dem Produkt selbst. Headline, Badge,
+Sprechband, Preisschild und jedes andere Textelement bleiben voll lesbar und voll
+übersetzt — dort gilt 2a ohne jede Einschränkung.
+
 ## 3. Textlänge
 
 Richtwert **6 Wörter pro Textelement** im Bild. Lange Strings sind genau die Stelle, an der
