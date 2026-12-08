@@ -294,6 +294,46 @@ viele wie im Kommentar-Thread stehen, kein fester Wert):
 4. Ergebnis: pro Ad ein lokales Bild (per curl heruntergeladen) plus, falls erkennbar,
    Headline/Primary Text der Anzeige.
 
+## Schritt 4a — Originale-Ordner sicherstellen, IM SELBEN LAUF (BLOCKING)
+
+**Neu am 2026-12-08**, zweite Hälfte derselben Beobachtung von Jeannine wie in
+Schritt 7.5: *„und dass dann die Folie erstellt wurde mit den originalen
+Competitor-Bildern — das hat nicht stattgefunden."*
+
+Das Ablegen der Original-Ads in `<Konkurrent> - <Produkt>` unter
+`drive.originale_folder_id` war **nur** die Aufgabe des Triggers `COMPETITOR ADS`
+(05:23). Startet jemand `⚡ Image creation` von Hand, ist dieser Schritt nie gelaufen —
+dann fehlt der Ordner, und mit ihm fehlen die Quell-Copy und die Vergleichsbilder, die
+Schritt 7.4 und 7.5 brauchen. Darauf zu warten, dass morgen früh der richtige Trigger
+zuerst dran ist, ist kein Ablauf.
+
+**Deshalb, pro Zeile, vor dem ersten Render:**
+
+```bash
+python3 scripts/check_completeness.py originale <ordner_id> "<Konkurrent>" --soll <anzahl ad_ids>
+```
+
+- **Exit 0** → weiter mit Schritt 5, nichts tun.
+- **Ordner fehlt oder Exit 1** → die fehlenden Nummern **in diesem Lauf** nachholen:
+
+  ```bash
+  python3 agent/gdrive.py folder <drive.originale_folder_id> "<Konkurrent> - <Produkt>"
+  bash agent/fetch_ads.sh /tmp/ads/<j9_row> <fehlende ad_id> ...
+  python3 agent/gdrive.py upload <ordner_id> "<n>_<Konkurrent>_comp.jpg" "<original_image_url>"
+  python3 agent/build_quellcopy.py /tmp/ads/<j9_row> /tmp/ads/<j9_row>/quellcopy.json <ad_id> ...
+  python3 agent/gdrive.py doc <ordner_id> "QUELL-COPY_<Konkurrent>.json" /tmp/ads/<j9_row>/quellcopy.json
+  ```
+
+  `fetch_ads.sh` nimmt höchstens 3 gleichzeitig und wiederholt Fehlschläge einzeln, bis zu
+  drei Runden — **keine höhere Parallelität**, sie erzeugt die Fehlschläge selbst
+  (`CLAUDE.md` §3c). Eine Datei, die schon im Ordner liegt, wird **nicht** erneut
+  hochgeladen und **nicht** überschrieben.
+
+- **Von Jeannine gelöschte Quellbilder bleiben gelöscht.** Eine Lücke in der Nummerierung
+  ist dann kein Fehler und wird nicht nachgeholt (Rectafix 7 und 8 am 2026-12-07).
+- Schlägt eine ID nach drei Runden fehl: diese Ad **nicht** rendern, die exakte
+  Fehlermeldung in den Bericht, kein Ersatzbild erfinden.
+
 ## Schritt 5 — Übersetzung/Lokalisierung (Translation Mode)
 
 **Quelle der Wahrheit ist der reale, im Account aktivierte Skill `image-ad-prompt-generator`
@@ -754,6 +794,57 @@ found`), wird er **nicht** nachgebaut, indem seine Definition in einen allgemein
 Auftrag kopiert wird, und es wird auch nicht selbst geprüft — der Lauf meldet das als
 ersten Punkt des Berichts und hört auf. Dieselbe Regel wie beim `bild-pruefer`: wer
 gerendert hat, liest im Bild, was er erwartet.
+
+## Schritt 7.5 — Bildprüfung durch `bild-pruefer` IM SELBEN LAUF (BLOCKING)
+
+**Neu am 2026-12-08, und der wichtigste Schritt dieser Datei.** Vorgabe von Jeannine,
+nachdem sie die Routine von Hand gestartet hat:
+
+> *„Die Bilder werden kreiert. Allerdings hat das nicht ausgelöst, dass die Bilder
+> angeguckt wurden von diesen Agenten, die wir geplant haben. Das hat nicht
+> stattgefunden. Aktuell bringt das, was wir erstellt haben, noch gar nichts."*
+
+**Sie hatte recht, und der Grund war ein Denkfehler im Aufbau.** Die Prüfung lag
+ausschließlich in einem **eigenen** Trigger (`BILD-PRUEFER`, 07:07) und die Korrektur in
+einem dritten (`KORREKTUR`, 07:49). Die drei hingen nur an der **Uhr** zusammen, nicht
+aneinander. Startet jemand `⚡ Image creation` von Hand — um 11 Uhr, um 15 Uhr, egal wann —
+rendert dieser Lauf die Bilder und **hört auf**. Niemand prüft sie, niemand korrigiert sie,
+bis zufällig der nächste Morgen kommt. Vier Trigger sind kein Fließband, sondern vier
+Weckuhren.
+
+**Deshalb prüft ab jetzt jeder Lauf seine eigenen Bilder, bevor er fertig meldet.**
+
+1. **Pro hochgeladenem Bild einen `bild-pruefer`**, alle parallel in einer Nachricht,
+   höchstens vier gleichzeitig. Er bekommt:
+   - den lokalen Pfad zu genau **einem** Bild,
+   - den vollständigen LOCKED STRING **dieses einen** Textelements,
+   - die Zielsprache (`FRCA`, `NLBE`, `ZA`, `FI`),
+   - den lokalen Pfad zum **Produktfoto** der Zeile, mit dem Auftrag aus `CLAUDE.md` §2d:
+     Verschluss (Farbe!), Etikettaufbau, jede Etikettzeile, Siegel. Jede Etikettzeile muss
+     im LOCKED STRING stehen.
+
+   **Niemals den Bildprompt mitgeben.** Der frische Blick ist der ganze Zweck: wer den
+   Prompt kennt, liest im Bild, was er erwartet. Ein Unter-Agent hat den Prompt dieses
+   Laufs nicht gesehen — deshalb ist diese Prüfung im selben Lauf gültig.
+
+2. **Abgelehnt → im selben Lauf nachrendern**, nach den Regeln von Schritt 5, höchstens
+   **drei** Versuche pro Bild. Vorher, immer:
+   `python3 scripts/check_locked_string.py <MARKT> <locked_strings.md>` — Exit 1 heißt
+   **nicht rendern** (`CLAUDE.md` §1.5 und §3e). Steckt der Fehler im LOCKED STRING
+   selbst, ist Neurendern grundsätzlich wirkungslos: dann Befund in den Bericht, kein
+   Versuch.
+
+3. **Nach drei Versuchen noch falsch →** Eintrag in
+   `<markt>/State/flagged_for_regeneration.json` mit `versuche_gesamt`, und das exakt
+   falsche Wort in den Bericht. Der Trigger `KORREKTUR` bleibt als Netz darunter, aber er
+   ist nicht mehr die **einzige** Stelle, an der korrigiert wird.
+
+4. **Fehlt der Agent** (`Agent type 'bild-pruefer' not found`): nicht nachbauen, nicht
+   selbst prüfen — als ersten Punkt des Berichts melden und aufhören (`CLAUDE.md` §2d).
+
+5. Im Bericht steht pro Produkt: wie viele Bilder geprüft, wie viele OK, jedes abgelehnte
+   mit Befund und Versuchszahl. **Ohne diesen Block darf „fertig" nicht im Bericht
+   stehen** — auch dann nicht, wenn alle Bilder hochgeladen sind.
 
 ## Schritt 8 — Ablage & Abschluss
 

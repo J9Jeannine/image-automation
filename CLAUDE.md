@@ -41,6 +41,37 @@ Deshalb, in jedem Lauf, in jedem Trigger:
 Abschlussbericht, der Jeannine um eine Entscheidung bittet. Der gehört an das Ende des
 Berichts, nie in die Mitte des Laufs.
 
+## 0a. Jeder Lauf ist für sich vollständig — die vier Trigger sind kein Fließband
+
+Vorgabe von Jeannine am 2026-12-08, nachdem sie die Routine von Hand gestartet hat:
+
+> *„Die Bilder werden kreiert. Allerdings hat das nicht ausgelöst, dass die Bilder
+> angeguckt wurden von diesen Agenten, die wir geplant haben, und dass dann die Folie
+> erstellt wurde mit den originalen Competitor-Bildern. Das hat nicht stattgefunden.
+> Aktuell bringt das, was wir erstellt haben, noch gar nichts."*
+
+**Sie hatte recht.** Die vier Trigger hingen nur an der **Uhr** zusammen — 5:23 Originale,
+6:00 Bilder, 7:07 Prüfung, 7:49 Korrektur — und an nichts sonst. Keiner startet den
+nächsten. Wird `⚡ Image creation` zu einer anderen Zeit gestartet, rendert dieser Lauf
+die Bilder und hört auf: die Originale sind nie geholt worden, niemand prüft die Bilder,
+niemand korrigiert sie. Vier Weckuhren sind kein Ablauf.
+
+**Deshalb erledigt jeder Lauf der Haupt-Routine seine Vor- und Nacharbeit selbst:**
+
+| | |
+|---|---|
+| **vorher** | `docs/workflow.md` **Schritt 4a** — Originale-Ordner und `QUELL-COPY_*.json` prüfen und, wenn unvollständig, **in diesem Lauf** mit `agent/fetch_ads.sh` nachholen |
+| **nachher** | `docs/workflow.md` **Schritt 7.5** — pro Bild ein `bild-pruefer`, abgelehnte im selben Lauf nachrendern (max. 3 Versuche), Rest in `flagged_for_regeneration.json` |
+
+Der `bild-pruefer` bekommt **nie** den Bildprompt. Deshalb ist seine Prüfung auch im
+selben Lauf gültig: ein Unter-Agent hat den Prompt nicht gesehen und liest im Bild nicht,
+was der Renderer erwartet hat.
+
+**Die Trigger `BILD-PRUEFER` (07:07) und `KORREKTUR` (07:49) bleiben als Netz darunter**,
+aber sie sind nicht mehr die einzige Stelle, an der geprüft und korrigiert wird. „Fertig"
+darf im Bericht nur stehen, wenn Schritt 4a **und** Schritt 7.5 in **diesem** Lauf
+gelaufen sind.
+
 ## 1. Sprache der Bilder — HARTE REGEL, blockierend
 
 Vollständige Spezifikation: **`docs/language-rules.md`** — vor Schritt 5 lesen, jeden Lauf.
