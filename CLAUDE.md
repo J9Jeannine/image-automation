@@ -391,6 +391,37 @@ geflaggten Venosia-Ads neu gerendert — gegen Jeannines ausdrückliche Anweisun
 Kosten von Higgsfield-Credits. Ein Produkt kommt von der Liste nur runter, wenn Jeannine
 es sagt.
 
+## 3e. Fehler im LOCKED STRING sind durch Neurendern nicht behebbar (blockierend)
+
+Vorgabe aus dem Lauf vom 2026-12-08. **Dies ist der teuerste Fehlertyp der ganzen
+Routine**, weil er aussieht wie ein Bildfehler und keiner ist.
+
+Steht der Fehler im LOCKED STRING selbst, schreibt das Bildmodell ihn **getreu ab**. Der
+Render ist damit korrekt, der `bild-pruefer` lehnt ihn trotzdem ab, `KORREKTUR` rendert
+neu, bekommt dasselbe Ergebnis und verbrennt drei Versuche — **jeden Tag neu**, weil der
+Eintrag in `flagged_for_regeneration.json` nie zugeht. Belegt am 2026-12-08:
+
+| Stelle | im LOCKED STRING stand |
+|---|---|
+| FI 165 Aistelle Ad 7 | `org@smia` im Zitatblock |
+| FI 166 Movelle, FI 167 NiskaVire Ad 4 | `<FUNNEL-URL FEHLT>` |
+
+Deshalb:
+
+1. **`scripts/check_locked_string.py` prüft das jetzt marktunabhängig** (Funktion
+   `pruefe_schrott`): kaputte Tokens mit `@`, Platzhalter wie `<…>` / `TODO` / `FEHLT`,
+   Mojibake, HTML-Reste, literale `\n`, lateinisch-kyrillische Mischwörter. Exit 1 =
+   **nicht rendern**, in jedem Trigger, auch im Korrekturlauf.
+2. **Ein Exit 1 aus dieser Prüfung wird nie durch einen Render-Versuch beantwortet.**
+   Er bedeutet: der LOCKED STRING muss korrigiert werden, und das entscheidet Jeannine.
+   Im Bericht die Datei, das Textelement und das genaue Token nennen.
+3. **Versuchsdeckel pro Bild, über Läufe hinweg.** Jeder Eintrag in
+   `flagged_for_regeneration.json` führt `versuche_gesamt` mit und zählt bei jedem Lauf
+   hoch. Ab **9** (drei Läufe × drei Versuche) rendert `KORREKTUR` dieses Bild **nicht
+   mehr**, sondern meldet es einmal als „Deckel erreicht, braucht eine Entscheidung".
+   Der Eintrag bleibt stehen, er wird nicht gelöscht. Ohne diesen Deckel kosten zwei
+   hängende Ads sechs Renders pro Tag, unbegrenzt.
+
 ## 4. Branch
 
 Die Routine liest **`claude/adoring-fermat-ikg9pb`** (Default-Branch), siehe

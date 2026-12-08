@@ -231,6 +231,82 @@ def pruefe_za(text):
     return err, warn
 
 
+# --- Schrott im LOCKED STRING, marktunabhaengig ------------------------
+#
+# Warum das hier stehen muss: die Sprachpruefungen oben finden nur bekannte
+# Marker der jeweiligen Sprache. Sie finden NICHT, wenn im LOCKED STRING
+# ueberhaupt kein Wort steht, sondern ein kaputtes Token, ein Platzhalter oder
+# Mojibake. Genau das ist am 2026-12-08 zweimal passiert:
+#
+#   FI 165 Aistelle Ad 7:  "org@smia" im Zitatblock
+#   FI 166 Movelle / FI 167 NiskaVire Ad 4:  "<FUNNEL-URL FEHLT>"
+#
+# Das ist der schlimmste Fehlertyp, den die Routine haben kann: das Bildmodell
+# schreibt den LOCKED STRING getreu ab, also ist der Render *korrekt* und der
+# bild-pruefer lehnt ihn trotzdem ab. KORREKTUR rendert neu, bekommt dasselbe
+# Ergebnis, verbrennt drei Versuche -- und das jeden Tag neu, weil der Eintrag
+# in flagged_for_regeneration.json nie zugeht. Ein Fehler im LOCKED STRING ist
+# durch Neurendern grundsaetzlich nicht behebbar.
+#
+# Deshalb blockiert das hier VOR dem ersten Render, fuer jeden Markt.
+
+EMAIL_OK = re.compile(r'^[\w.+-]+@[\w-]+(\.[\w-]+)*\.[A-Za-z]{2,}$')
+PLATZHALTER = re.compile(r'<[^<>\n]{2,60}>|\{\{[^}\n]{1,60}\}\}|\[\[[^\]\n]{1,60}\]\]')
+PLATZHALTER_WORT = re.compile(
+    r'(?<![\wÀ-ÿ])(TODO|TBD|XXX+|FIXME|PLACEHOLDER|PLATZHALTER|LOREM IPSUM|'
+    r'FEHLT|MISSING|INSERT HERE|HIER EINFUEGEN)(?![\wÀ-ÿ])', re.I)
+MOJIBAKE = re.compile(r'Ã[\u0080-¿¤¶¼\u009f]|Â[\u0080-¿]|â€[\u0099\u009c\u009d“]|ï»¿')
+KYRILLISCH_GRIECHISCH = re.compile(r'[Ѐ-ӿͰ-Ͽ]')
+HTML_REST = re.compile(r'&(nbsp|amp|quot|lt|gt|#\d+);|</?(br|p|span|div|b|i)\b', re.I)
+LITERAL_ESCAPE = re.compile(r'\\n|\\t|\\u[0-9a-fA-F]{4}')
+
+
+def pruefe_schrott(text):
+    """Marktunabhaengige Pruefung: steht im LOCKED STRING etwas, das in KEINER
+    Sprache ein Wort ist? Laeuft vor der Sprachpruefung, fuer jeden Markt.
+
+    Gibt (err, warn) wie die Sprachpruefungen. Jeder Eintrag in err blockiert.
+    """
+    err, warn = [], []
+
+    # Ein '@' gehoert in eine E-Mail-Adresse und sonst nirgendwohin. Alles
+    # andere ist ein zerschossenes Token -- "org@smia" war genau so eines.
+    for tok in re.findall(r'\S*@\S*', text):
+        sauber = tok.strip('.,;:!?()[]{}«»"\'')
+        if not EMAIL_OK.match(sauber):
+            err.append(f"'{sauber}' enthaelt '@', ist aber keine E-Mail-Adresse — "
+                       f"zerschossenes Token. Durch Neurendern NICHT behebbar, "
+                       f"der LOCKED STRING selbst muss korrigiert werden.")
+
+    for m in PLATZHALTER.finditer(text):
+        err.append(f"Platzhalter '{m.group(0)}' steht noch im LOCKED STRING — "
+                   f"erst den echten Text einsetzen, dann rendern.")
+    for m in PLATZHALTER_WORT.finditer(text):
+        err.append(f"Platzhalter-Wort '{m.group(0)}' im LOCKED STRING — "
+                   f"das landet sonst wortwoertlich im Bild.")
+
+    if MOJIBAKE.search(text) or '�' in text:
+        err.append("Mojibake oder Ersatzzeichen im LOCKED STRING (falsch dekodierte "
+                   "UTF-8-Bytes). Datei als UTF-8 neu schreiben.")
+    for m in HTML_REST.finditer(text):
+        err.append(f"HTML-Rest '{m.group(0)}' im LOCKED STRING — reiner Text, kein Markup.")
+    for m in LITERAL_ESCAPE.finditer(text):
+        err.append(f"Literale Escape-Sequenz '{m.group(0)}' im LOCKED STRING — "
+                   f"echtes Zeichen einsetzen.")
+
+    # Lateinisch und kyrillisch/griechisch in EINEM Wort: eine Buchstaben-
+    # verwechslung, die im Bild wie ein Tippfehler aussieht und keiner ist.
+    for tok in re.findall(r"[^\s]+", text):
+        if KYRILLISCH_GRIECHISCH.search(tok) and re.search(r'[A-Za-zÀ-ÿ]', tok):
+            err.append(f"'{tok}' mischt lateinische mit kyrillischen/griechischen "
+                       f"Buchstaben — sieht im Bild wie ein Tippfehler aus.")
+
+    for tok in set(re.findall(r"[A-Za-zÀ-ÿ]*([A-Za-zÀ-ÿ])\1\1[A-Za-zÀ-ÿ]*", text)):
+        warn.append(f"Drei gleiche Buchstaben in Folge ('{tok*3}') — pruefen, ob das "
+                    f"ein echtes Wort der Zielsprache ist.")
+    return err, warn
+
+
 # --- Sonderfall: textlose Quell-Ads ------------------------------------
 #
 # Zeigt die Quelle ueberhaupt keinen On-Image-Text, gibt es nichts zu
@@ -299,6 +375,11 @@ def main():
         print(f"Unbekannter Markt '{markt}'. Vor dem ersten Lauf einen Abschnitt 4.x in "
               f"docs/language-rules.md UND eine Pruefung hier anlegen (Abschnitt 6/G).")
         sys.exit(1)
+    # Marktunabhaengig und immer: Schrott im LOCKED STRING. Steht hier und
+    # nicht in den Sprachpruefungen, damit kein Markt sie vergessen kann.
+    s_err, s_warn = pruefe_schrott(text)
+    err = s_err + err
+    warn = s_warn + warn
     for w in warn:
         print(f"WARNUNG  {w}")
     if err:
