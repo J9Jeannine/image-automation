@@ -261,13 +261,55 @@ HTML_REST = re.compile(r'&(nbsp|amp|quot|lt|gt|#\d+);|</?(br|p|span|div|b|i)\b',
 LITERAL_ESCAPE = re.compile(r'\\n|\\t|\\u[0-9a-fA-F]{4}')
 
 
+# NUR die Textelement-Zeilen werden geprueft, nicht die ganze Datei.
+#
+# Eine locked_strings.md besteht nicht nur aus LOCKED STRINGS. Darin stehen auch
+# Ueberschriften, Begruendungen, FREIGABE-Bloecke, KORREKTUR-Vermerke und die
+# Transkription frueherer Renders. Diese Prosa zitiert notwendigerweise genau die
+# kaputten Tokens, die sie erklaert -- der KORREKTUR-Vermerk zu "org@smia" enthaelt
+# "org@smia", sonst waere er unverstaendlich.
+#
+# Am 2026-12-08 hat die erste Fassung dieser Pruefung die ganze Datei gescannt und
+# deshalb Exit 1 auf JEDE korrigierte Datei geliefert. Nach CLAUDE.md 1.5 heisst
+# Exit 1 "nicht rendern" -- die Pruefung haette damit die komplette Routine
+# stillgelegt, und zwar genau die Zeilen, die vorher richtig repariert worden waren.
+#
+# Geprueft wird deshalb ausschliesslich der Wert von Zeilen der Form
+#     P1: Aistelle(tm)
+#     A3-2: BLACK FRIDAY -ALE
+# also eine kurze Element-ID mit Ziffer, Doppelpunkt, Wert. Alles andere ist
+# Dokumentation und landet nie im Bild.
+
+ELEMENT = re.compile(r'^[ \t]*([A-Z]{1,2}\d{0,3}(?:-\d{1,3})?)[ \t]*:[ \t]*(\S.*?)[ \t]*$', re.M)
+
+
+def element_zeilen(text):
+    """[(id, wert)] der Textelement-Zeilen. Prosa und Logs bleiben draussen."""
+    raus = []
+    for m in ELEMENT.finditer(text):
+        eid, wert = m.group(1), m.group(2)
+        if not re.search(r'\d', eid):        # "MARKT:", "AD:" o. ae. ist kein Element
+            continue
+        raus.append((eid, wert))
+    return raus
+
+
 def pruefe_schrott(text):
-    """Marktunabhaengige Pruefung: steht im LOCKED STRING etwas, das in KEINER
+    """Marktunabhaengige Pruefung: steht in einem Textelement etwas, das in KEINER
     Sprache ein Wort ist? Laeuft vor der Sprachpruefung, fuer jeden Markt.
+
+    Geprueft werden nur die Element-Zeilen (siehe element_zeilen) -- nicht die
+    Dokumentation in derselben Datei.
 
     Gibt (err, warn) wie die Sprachpruefungen. Jeder Eintrag in err blockiert.
     """
     err, warn = [], []
+    elemente = element_zeilen(text)
+    if not elemente:
+        warn.append("Keine Textelement-Zeilen der Form 'A3-2: <Text>' gefunden — "
+                    "die Schrott-Pruefung hatte nichts zu pruefen.")
+        return err, warn
+    text = "\n".join("%s: %s" % (eid, wert) for eid, wert in elemente)
 
     # Ein '@' gehoert in eine E-Mail-Adresse und sonst nirgendwohin. Alles
     # andere ist ein zerschossenes Token -- "org@smia" war genau so eines.
