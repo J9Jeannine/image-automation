@@ -529,5 +529,11 @@
       "3": "keine Tabelle im Ordner -> CSV angelegt, im Bericht nennen",
       "1": "Fehler, nichts geschrieben"
     }
+  },
+  "gesperrte_produkte": {
+    "_comment": "Produkte, die NICHT mehr angefasst werden duerfen: nicht pruefen, nicht neu rendern, nicht hochladen. Vorgabe von Jeannine. Gilt fuer BILD-PRUEFER und KORREKTUR. Siehe CLAUDE.md 3d.",
+    "liste": [
+      "Venosia"
+    ]
   }
 }

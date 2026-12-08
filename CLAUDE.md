@@ -371,6 +371,26 @@ Zielordner noch fehlen oder in `State/flagged_for_regeneration.json` als falsch 
 sind. Bereits vorhandene, nicht markierte Bilder bleiben unangetastet. Siehe
 `docs/workflow.md` Schritt 2b. Verpflichtend, kein Sonderfall.
 
+## 3d. Gesperrte Produkte — nie wieder anfassen (blockierend)
+
+Vorgabe von Jeannine am 2026-12-08: **Venosia muss nicht mehr verändert werden.**
+
+Verbindliche Liste: `config/automation.config.json` → `gesperrte_produkte.liste`.
+Für jedes Produkt auf dieser Liste gilt, in **jedem** Trigger:
+
+- **`BILD-PRUEFER` prüft es nicht** und setzt keinen Eintrag in
+  `flagged_for_regeneration.json` dafür — auch nicht, wenn die Bilder jünger als 24 Stunden
+  sind und auch nicht, wenn ein alter Eintrag noch offen aussieht.
+- **`KORREKTUR` rendert es nicht neu**, egal was in `flagged_for_regeneration.json` steht.
+  Vorhandene Einträge dazu werden **nicht** gelöscht, sondern übersprungen und im Bericht
+  als „gesperrt, übersprungen" genannt.
+- Die Haupt-Routine erzeugt dafür keine neuen Bilder und lädt nichts nach.
+
+Grund: ohne diese Regel hätte der erste echte `KORREKTUR`-Lauf die vier am 2026-12-07
+geflaggten Venosia-Ads neu gerendert — gegen Jeannines ausdrückliche Anweisung und auf
+Kosten von Higgsfield-Credits. Ein Produkt kommt von der Liste nur runter, wenn Jeannine
+es sagt.
+
 ## 4. Branch
 
 Die Routine liest **`claude/adoring-fermat-ikg9pb`** (Default-Branch), siehe
