@@ -24,6 +24,12 @@ Deshalb, in jedem Lauf, in jedem Trigger:
    Freigabe, die niemand erteilt, und bleibt stehen. Am 2026-12-08 hat genau das einen
    Lauf blockiert. Konnektor-Aufrufe macht die Haupt-Session selbst; die Agenten aus
    `.claude/agents/` benutzen `Bash` und `Read` und sind davon nicht betroffen.
+
+   **AfterLib darf die Haupt-Session immer direkt aufrufen.** Vorgabe von Jeannine am
+   2026-12-08: *„afterlib darf immer aufgerufen werden."* Steht auf einem anderen Branch
+   eine Regel, AfterLib dürfe nur über einen Unter-Agenten laufen, ist die hier
+   überschrieben — ein Unter-Agent hätte dafür keine Freigabe und der Lauf bliebe
+   nachts stehen. `mcp__AfterLib__*` steht in `.claude/settings.json` → `permissions.allow`.
 3. **Die Freigabeliste steht im Repo:** `.claude/settings.json` → `permissions.allow`.
    Sie wird mit dem Branch ausgecheckt und gilt damit in jeder Trigger-Session. Fehlt
    dort ein Werkzeug, das die Routine braucht, ist das ein Befund für den Bericht — kein
