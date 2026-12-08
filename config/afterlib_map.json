@@ -1,11 +1,33 @@
 {
   "_comment": "AfterLib-UUID -> Meta-Ad-Library-ID. Siehe agent/afterlib.py. Jeannine traegt in J9 Spalte C beide Linkarten ein; die bestehende Bildroutine kennt nur Facebook-IDs, deshalb wird hier uebersetzt. Nie raten, nie ueberschreiben: eine UUID, die hier fehlt, meldet die Routine als afterlib_unresolved.",
   "ads": {
+    "019c606b-0693-7aa9-a71c-a8a43536ad23": "919072227175028",
+    "019d103e-32de-7cda-bcb7-6d46464bf3ff": "1468012221585639",
     "019d1566-589f-7a85-b1c0-7165daf4270b": "804298235508747",
-    "01a1e828-330f-76c6-b1ba-48381e4c824c": "2206726813245056"
+    "019d28be-53ee-792b-8d6f-88f7db68c007": "913032144688593",
+    "019d28be-53ef-7842-aca8-d778c283f237": "2453048295147639",
+    "019d2de5-59a3-7a60-a7f6-5297e36e2d63": "26830955493195096",
+    "019d450a-8e1b-7445-b951-230191e4dba9": "1467151688440713",
+    "01a10e20-cfd1-7a95-aa38-a4b60f93ebea": "1090292767027434",
+    "01a11a58-37a5-745c-b593-7bdd8bf51570": "28717554284565148",
+    "01a11a58-3ae9-7a12-b7c0-2ed119ec8e89": "1049219348119577",
+    "01a11a58-3aeb-7656-bc3e-d79a42395901": "1518545976771860",
+    "01a1e828-330f-76c6-b1ba-48381e4c824c": "2206726813245056",
+    "01a239b1-3277-74c8-8782-120cd7719a67": "1507558801478878"
   },
   "notizen": {
+    "019c606b-0693-7aa9-a71c-a8a43536ad23": "J9 226 onesmartfrid/Movelle",
+    "019d103e-32de-7cda-bcb7-6d46464bf3ff": "J9 226 onesmartfrid/Movelle",
     "019d1566-589f-7a85-b1c0-7165daf4270b": "J9 226 onesmartfrid, aufgeloest 2026-12-08 ueber AfterLib get_ad",
-    "01a1e828-330f-76c6-b1ba-48381e4c824c": "J9 225 Red skin, aufgeloest 2026-12-08 ueber AfterLib get_ad"
+    "019d28be-53ee-792b-8d6f-88f7db68c007": "J9 226 onesmartfrid/Movelle",
+    "019d28be-53ef-7842-aca8-d778c283f237": "J9 226 onesmartfrid/Movelle",
+    "019d2de5-59a3-7a60-a7f6-5297e36e2d63": "J9 226 onesmartfrid/Movelle",
+    "019d450a-8e1b-7445-b951-230191e4dba9": "J9 226 onesmartfrid/Movelle",
+    "01a10e20-cfd1-7a95-aa38-a4b60f93ebea": "J9 227 cervaris",
+    "01a11a58-37a5-745c-b593-7bdd8bf51570": "J9 227 cervaris",
+    "01a11a58-3ae9-7a12-b7c0-2ed119ec8e89": "J9 227 cervaris",
+    "01a11a58-3aeb-7656-bc3e-d79a42395901": "J9 227 cervaris",
+    "01a1e828-330f-76c6-b1ba-48381e4c824c": "J9 225 Red skin, aufgeloest 2026-12-08 ueber AfterLib get_ad",
+    "01a239b1-3277-74c8-8782-120cd7719a67": "J9 227 cervaris"
   }
 }
