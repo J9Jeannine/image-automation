@@ -158,6 +158,70 @@ def funnel():
     return out
 
 
+def _kandidaten(z, fu):
+    """Funnel-Zeilen, die zu dieser J9-Zeile passen koennten.
+
+    Erst ueber die Ziel-URL, die eindeutig ist; findet das nichts, ueber den
+    Konkurrenznamen. Gibt die Liste zurueck, NICHT einen Treffer: ob zugeordnet
+    werden darf, entscheidet der Aufrufer. Bei 0 oder >1 wird nie geraten.
+    """
+    kand = [f for f in fu
+            if any(norm(u) == norm(f["competitor_url"]) for u in z["urls"])]
+    if not kand:
+        kand = [f for f in fu
+                if f["competitor"].lower() == z["competitor"].lower()]
+    return kand
+
+
+def uebersprungen():
+    """Neue J9-Zeilen, die NICHT auf die Arbeitsliste kommen -- mit Grund.
+
+    Vorgabe von Jeannine am 2026-12-08, nachdem drei Produkte spurlos
+    verschwunden waren: "dass alles was vor der Routine laufen soll auch davor
+    laeuft, und jedes Mal funktioniert und nicht einfach so nicht."
+
+    `offen()` laesst eine Zeile liegen, wenn sie keine Ad-Links hat oder wenn sie
+    keiner oder mehreren Funnel-Zeilen entspricht. Beides ist richtig -- raten
+    waere schlimmer. Falsch war nur, dass es niemand erfuhr: am 2026-12-08 sind
+    J9 224, 225 und 228 so aus der Arbeitsliste gefallen, ohne eine Meldung.
+
+    Diese Funktion aendert an `offen()` nichts. Sie sagt bloss, was dort fehlt
+    und warum, damit der Lauf es in den Bericht schreiben kann.
+
+    Gruende:
+      keine_ad_links    -- Spalte C hat weder Facebook- noch AfterLib-Link.
+      keine_funnel_zeile-- kein Funnel-Eintrag passt (weder URL noch Name).
+      mehrere_funnel_zeilen -- mehr als einer passt; welcher, steht in `kandidaten`.
+    """
+    fu = funnel()
+    raus = []
+    for z in j9_new():                      # nur Zeilen > BASELINE
+        if not z["ad_ids"] and not z["afterlib_unresolved"]:
+            raus.append({"j9_row": z["row"], "competitor": z["competitor"],
+                         "grund": "keine_ad_links",
+                         "hinweis": "J9 Spalte C enthaelt keinen Ad-Link."})
+            continue
+        kand = _kandidaten(z, fu)
+        if len(kand) == 1:
+            continue                        # die steht in offen()
+        if not kand:
+            raus.append({
+                "j9_row": z["row"], "competitor": z["competitor"],
+                "urls": z["urls"], "grund": "keine_funnel_zeile",
+                "hinweis": "Kein Funnel-Eintrag passt -- weder ueber die Ziel-URL "
+                           "noch ueber den Konkurrenznamen. Jeannine muss sagen, "
+                           "zu welchem Produkt die Zeile gehoert."})
+        else:
+            raus.append({
+                "j9_row": z["row"], "competitor": z["competitor"],
+                "urls": z["urls"], "grund": "mehrere_funnel_zeilen",
+                "kandidaten": ["%s!%s (%s)" % (k["tab"], k["row"], k["our_name"])
+                               for k in kand],
+                "hinweis": "Mehr als ein Funnel-Eintrag passt. Nie raten -- "
+                           "Jeannine muss sagen, welcher gemeint ist."})
+    return raus
+
+
 def offen(originale_id=None):
     """Was der Import noch zu tun hat -- ohne dass Jeannine es sagen muss.
 
@@ -199,11 +263,7 @@ def offen(originale_id=None):
         # geblieben. Sie kommt mit auf die Liste, und der Lauf meldet sie.
         if not z["ad_ids"] and not z["afterlib_unresolved"]:
             continue
-        kand = [f for f in fu
-                if any(norm(u) == norm(f["competitor_url"]) for u in z["urls"])]
-        if not kand:
-            kand = [f for f in fu
-                    if f["competitor"].lower() == z["competitor"].lower()]
+        kand = _kandidaten(z, fu)
         if len(kand) != 1:                 # nie raten -- das macht der zeilen-matcher
             continue
         f = kand[0]
@@ -263,5 +323,5 @@ def write_m(tab, row, folder_id, label):
 if __name__ == "__main__":
     cmd, args = sys.argv[1], sys.argv[2:]
     out = {"j9-new": j9_new, "funnel": funnel, "write-m": write_m,
-           "offen": offen}[cmd](*args)
+           "offen": offen, "uebersprungen": uebersprungen}[cmd](*args)
     print(json.dumps(out, ensure_ascii=False, indent=2))
