@@ -645,6 +645,52 @@ Prompt nur `FI` und `FRCA`, ist das ein veralteter Text: trotzdem alle Tabs aus
 Quellen prüfen. Ältere, am Trigger gespeicherte Prompt-Texte erwähnen `Winning Products`
 noch nicht — das ist kein Grund, den Tab zu überspringen. CLAUDE.md hat Vorrang.
 
+## 4c. Opt-in Comp-Ads-Ordner auch für `Winning Products` Spalte D
+
+Vorgabe von Jeannine am 2026-12-09, ihr Wortlaut: *„ich will bitte dass der agent der die
+links und so öffnet und die compbilder speichert dass auch hierfür macht dass in D kann
+dann der folder rein der comp ads falls weitere gefunden werden, das werde ich aber aktiv
+sagen wie jetzt von hämorfrei sollen die ads darein"*.
+
+Der „zweite reguläre Weg" aus §4a (ein Drive-Ordner-Link als Zellwert statt eines
+Kommentar-Threads) gilt damit **zusätzlich** für den Tab `Winning Products`, Spalte **D**
+(`sheet.winning_products_tab.columns.ad_links_comment_column`) — mit einem entscheidenden
+Unterschied zu FI/ZA:
+
+- **Kein automatischer Lauf.** `sheet.import_tabs` bleibt `["FI", "ZA"]` und wird **nicht**
+  um `Winning Products` erweitert — §0a/§4a gelten dort unverändert weiter, dieselbe
+  Abgrenzung wie bei SE/UK/NLBE/Relaunch Jan/Black Friday/Iterations.
+- **Nur auf ausdrücklichen Zuruf, pro Zeile.** Jeannine nennt im Chat den
+  Konkurrenznamen (Spalte A im J9 Success Sheet, z. B. `hämorfrei`) und die Zeile/das
+  Produkt im Funnel Sheet, für die die Bilder gelten sollen. Ohne diesen Zuruf bleibt
+  Spalte D leer — kein Ordner wird auf Verdacht angelegt.
+- **Ablauf je Zuruf:**
+  1. AfterLib-Links der genannten Konkurrenzzeile aus J9 Success Sheet Spalte C lesen
+     (`agent/gsheets.py` kennt die Zeile über Spalte A).
+  2. Ordner `<Konkurrent> - <unser Produktname>` unter `drive.originale_folder_id`
+     anlegen oder wiederverwenden (`originale_ordner_schema`, unverändert aus §4a/Schritt 2 —
+     **nicht** das ältere, produktname-only Schema, das einige Alt-Zeilen in Spalte D
+     zeigen, z. B. `Healara`/`Hylon`).
+  3. Bilder laden: `ad-bild-holer` pro Facebook-Ad-Library-Link, oder — wo die Session
+     direkten AfterLib-MCP-Zugriff hat (`get_ad` + `create_ad_media_download`) — darüber,
+     da `create_ad_media_download` dieselben Originalbilder liefert, ohne den
+     Playwright-Umweg über facebook.com. Dateien `<N>_<Konkurrent>_comp.jpg`, dazu
+     `QUELL-COPY_<Konkurrent>.json` nach demselben Schema wie die bestehenden Originale-
+     Ordner (Primary Text, Headline, Description, CTA, Ziel-URL pro Ad).
+  4. Link in `Winning Products` Spalte D der genannten Zeile eintragen
+     (`=HYPERLINK("https://drive.google.com/drive/folders/<ID>";"<Konkurrent>")`).
+  5. J9 Success Sheet Spalte D („In sheet") dieser Konkurrenzzeile auf `Yes` setzen —
+     genau das Signal, das die FI/ZA-Routine auch für ihre eigenen Importe nutzt, damit
+     niemand denselben Konkurrenten doppelt importiert.
+- **Kein Rückschreiben sonst.** Datum/Bearbeiter/Status-Spalten in `Winning Products`
+  bleiben unberührt (`kein_rueckschreiben` gilt weiter) — nur Spalte D bekommt den Link.
+
+**Beleg, am 2026-12-09 so ausgeführt:** Konkurrent `hämorfrei` (J9 Success Sheet Zeile 234,
+7 AfterLib-Ads, Landingpage `rabatt.vita-trends.com/hämorfrei`) für `Winning Products`
+Zeile 112 (`Peravelle`, Code 153). Ordner `hämorfrei - Peravelle` unter `Originale`,
+Drive-ID `19Rbcr_-kf0i9wZIPDZol_rH0uTjm1UqT`, 7 Bilder + `QUELL-COPY_hämorfrei.json`. Link
+in `Winning Products!D112`, J9 Success Sheet `D234` = `Yes`.
+
 ## 4b. Bild-Upload — ein `curl`-Call, keine Zugangsdaten
 
 Bilder kommen per **einem `curl`-Call pro Bild** in Drive, gegen den Apps-Script-Endpunkt in
