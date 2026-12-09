@@ -165,10 +165,13 @@ def eine_zeile(eintrag, originale_id, trocken):
             % (eintrag["competitor"], eintrag["competitor"]))
     if eintrag["afterlib_unresolved"]:
         bericht["hinweis_afterlib"] = (
-            "%d AfterLib-UUID(s) stehen nicht in config/afterlib_map.json und sind "
-            "ohne AfterLib-Verbindung nicht aufloesbar (die oeffentliche Shared-Ad-"
-            "Seite verlangt einen Login). Diese Ads fehlen deshalb; die Zeile ist mit "
-            "den bekannten IDs abgearbeitet."
+            "%d AfterLib-UUID(s) stehen nicht in config/afterlib_map.json. Die "
+            "HAUPT-SESSION loest sie mit mcp__AfterLib__get_ad auf und schreibt sie mit "
+            "'python3 agent/afterlib.py add <uuid> <ad_id>' in die Map -- genau so sind "
+            "J9 226 und 227 am 2026-12-08 durchgelaufen. Fehlt mcp__AfterLib__* in der "
+            "Session, ist DAS der Befund; die oeffentliche Shared-Ad-Seite verlangt einen "
+            "Login und ist kein Ersatz. Bis dahin ist die Zeile mit den bekannten IDs "
+            "abgearbeitet."
             % len(eintrag["afterlib_unresolved"]))
 
     if not eintrag["ad_ids"]:

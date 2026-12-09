@@ -164,18 +164,44 @@ Vollständigkeitsprüfung (Schritt 7.2), bevor es dafür Skripte gab.
       --ids "https://www.facebook.com/ads/library/?id=123, 456"
   ```
 
-### AfterLib-UUIDs ohne AfterLib-Konto: endgültig nicht auflösbar
+### Unaufgelöste AfterLib-UUIDs: die Haupt-Session löst sie auf, nichts anderes
 
-Gemessen am 2026-12-09 mit Playwright: `https://app.afterlib.com/ads/<uuid>` antwortet
-mit **HTTP 200** und dem Titel „Shared ad | AfterLib", die Seite zeigt aber
-*„This ad didn't load — Sign in"*. Die Ad-Daten lädt sie erst nach Clerk-Login per API;
-ohne Konto kommt der Abruf gar nicht zustande. **Ein echter Browser hilft hier also
-nicht** — anders als bei facebook.com (§3c). In `.claude/settings.json` stehen
-`mcp__AfterLib__*` unter `permissions.allow`, aber `mcpServers` ist **leer** und im Repo
-gibt es keine `.mcp.json`: die Freigabe gilt für ein Werkzeug, das nie registriert wird.
+**Seit Dezember 2026 stehen in J9 Spalte C ausschließlich AfterLib-Links** — gemessen am
+2026-12-09 an den Zeilen 225 bis 229: kein einziger Facebook-Link mehr. Die Zeilen, die
+trotzdem durchlaufen (J9 226 Movelle, 227 NiskaVire), laufen **nur** deshalb durch, weil
+ihre UUIDs in `config/afterlib_map.json` stehen. Die Notizen dort sagen, woher:
+*„aufgeloest 2026-12-08 ueber AfterLib get_ad"*.
 
-Offen ist dagegen die Werbebibliothek selbst. Wer den Werbetreibenden kennt — und den
-kennt man aus `page_name` der **einen** aufgelösten Ad —, findet dort dessen Ad-IDs:
+**Der richtige Weg ist also der Konnektor, und er ist der einzige.** Steht in der
+Arbeitsliste etwas unter `afterlib_unresolved`, erledigt das die **Haupt-Session** selbst
+(CLAUDE.md §0.2: *„afterlib darf immer aufgerufen werden"*, niemals über einen
+Unter-Agenten):
+
+```bash
+# 1. pro offener UUID: mcp__AfterLib__get_ad bzw. get_ad_by_link aufrufen
+#    und die adLibraryId ablesen
+# 2. in die Map schreiben, damit jeder spaetere Lauf sie ohne AfterLib kennt:
+python3 agent/afterlib.py add <uuid> <ad_library_id> "J9 <zeile> <konkurrent>"
+# 3. committen und auf den Default-Branch pushen -- sonst ist die Map morgen wieder leer
+python3 scripts/import_originale.py --j9 <zeile>
+```
+
+**Fehlt `mcp__AfterLib__*` in der Session, ist das ein Befund für den Bericht — kein
+Beweis, dass es nicht geht.** Am 2026-12-09 war der Konnektor in der Session nicht
+vorhanden, einen Tag zuvor schon. Dann die Zeile mit den bekannten IDs abarbeiten und die
+offenen UUIDs melden, damit der nächste Lauf sie nachzieht.
+
+**Was nicht funktioniert und nicht weiter probiert werden soll:** die öffentliche Seite
+`https://app.afterlib.com/ads/<uuid>` antwortet mit HTTP 200 und dem Titel „Shared ad",
+zeigt aber *„This ad didn't load — Sign in"* und fragt die Ad-Daten gar nicht ab, solange
+keine Clerk-Sitzung besteht. Ein echter Browser hilft hier also **nicht** — anders als bei
+facebook.com (§3c). An undokumentierten API-Routen des Dienstes vorbeizuprobieren ist
+kein zulässiger Ersatz für den Konnektor.
+
+### Notlösung, wenn der Konnektor fehlt und es nicht warten kann
+
+Offen ist die Werbebibliothek selbst. Wer den Werbetreibenden kennt — und den kennt man
+aus `page_name` einer **einen** aufgelösten Ad —, findet dort dessen Ad-IDs:
 
 ```bash
 node agent/search_ads.js --term "<Produktname>" --country SE --max 30
@@ -194,6 +220,14 @@ härter als die Detailseite einer einzelnen Ad. Anders als bei `fetch_ad.js` bri
 Wiederholungen hier also **nichts**. Deshalb: das Ergebnis des ersten Aufrufs **sofort
 wegschreiben** und weiterverwenden, nicht erneut suchen. Kommt 0 zurück, ist das kein
 Beweis, dass es keine Ads gibt.
+
+**Was so in den Ordner kommt, bleibt vorläufig.** `scripts/import_originale.py --ids`
+schreibt die betroffenen Ad-IDs als `_herkunft.nachgereicht` in
+`QUELL-COPY_<Konkurrent>.json`, zusammen mit `soll_laut_sheet`. Sobald der
+AfterLib-Konnektor die UUIDs auflöst, **gegen diese Liste prüfen**: stimmen die IDs
+überein, ist der Satz bestätigt; steht dort eine ID, die in der aufgelösten Liste nicht
+vorkommt, ist es die falsche Ad und sie muss weg. So korrigiert sich die Notlösung
+selbst, statt stillschweigend zum Dauerzustand zu werden.
 
 1. **Arbeitsliste holen:**
 

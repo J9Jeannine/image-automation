@@ -5,17 +5,21 @@
 //
 // WOFUER DAS GEBRAUCHT WIRD
 // -------------------------
-// Seit Dezember 2026 stehen in J9 Spalte C teilweise AfterLib-Links
-// (https://app.afterlib.com/ads/<uuid>). agent/afterlib.py kann sie nur ueber
-// config/afterlib_map.json aufloesen, und was dort fehlt, bleibt offen.
-// Gemessen am 2026-12-09: die oeffentliche AfterLib-Seite "Shared ad" antwortet
-// mit HTTP 200, zeigt aber "This ad didn't load / Sign in" -- die Ad-Daten holt
-// sie per API erst nach Clerk-Login. Eine UUID ist also ohne AfterLib-Konto NICHT
-// aufloesbar, auch nicht mit einem echten Browser.
+// DIES IST DIE NOTLOESUNG, NICHT DER WEG. Seit Dezember 2026 stehen in J9 Spalte C
+// ausschliesslich AfterLib-Links (https://app.afterlib.com/ads/<uuid>). Aufgeloest
+// werden die regulaer von der HAUPT-SESSION ueber mcp__AfterLib__get_ad; das Ergebnis
+// gehoert in config/afterlib_map.json (agent/afterlib.py add). Genau so sind J9 226
+// und 227 am 2026-12-08 durchgelaufen -- siehe die Notizen in der Map.
 //
-// Was dagegen offen ist: die Werbebibliothek selbst. Wer den Werbetreibenden
-// kennt -- und den kennt man aus der EINEN aufgeloesten Ad (page_name) --, findet
-// dort dessen Ads samt Ad-Library-ID und kann sie mit fetch_ad.js regulaer holen.
+// Dieses Skript ist nur fuer den Fall, dass der Konnektor in der Session fehlt und
+// es nicht warten kann. Die oeffentliche Seite "Shared ad" hilft dann nicht: sie
+// antwortet mit HTTP 200, zeigt "This ad didn't load / Sign in" und fragt die
+// Ad-Daten ohne Clerk-Sitzung gar nicht ab -- ein echter Browser aendert daran
+// nichts, anders als bei facebook.com.
+//
+// Offen ist dagegen die Werbebibliothek selbst. Wer den Werbetreibenden kennt --
+// und den kennt man aus der EINEN aufgeloesten Ad (page_name) --, findet dort
+// dessen Ads samt Ad-Library-ID und kann sie mit fetch_ad.js regulaer holen.
 //
 // WICHTIG, DAMIT NICHTS GERATEN WIRD: dieses Skript ordnet KEINE gefundene Ad
 // einer AfterLib-UUID zu. Es liefert nur, was der Werbetreibende gerade schaltet.
