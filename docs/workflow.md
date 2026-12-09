@@ -121,6 +121,74 @@ das jetzt **Teil der Haupt-Routine** und läuft vor allem anderen in Schritt 2.
 
 **Es wird dafür kein einziges Bild gerendert und kein Higgsfield-Credit verbraucht.**
 
+### Dafür gibt es ein Kommando — nicht mehr von Hand (seit 2026-12-09)
+
+```bash
+python3 scripts/import_originale.py              # alles, was offen ist
+python3 scripts/import_originale.py --trocken    # erst zeigen, nichts schreiben
+python3 scripts/import_originale.py --j9 229     # nur eine J9-Zeile
+```
+
+Das Skript macht die Punkte 1 und 4 bis 8 unten in einem Durchgang: Arbeitsliste holen,
+Bilder gedrosselt abrufen, MD5-deduplizieren, Ordner anlegen **oder umbenennen**,
+nur Fehlendes hochladen, `QUELL-COPY_<Konkurrent>.json` daneben legen, nachzählen und
+die Ad-Link-Spalte füllen. **Exit 0** = alle Zeilen vollständig, **Exit 1** = Lücke (die
+Nummern stehen im Bericht), **Exit 2** = nichts offen. Punkt 2 (`zeilen-matcher`) bleibt
+Sache des Laufs — das Skript ordnet nichts zu, was `gsheets.offen()` nicht eindeutig
+zugeordnet hat.
+
+**Warum es das gibt.** Vorgabe von Jeannine am 2026-12-09: *„siehst du dass wenn die
+routine startet dass dann davor die agenten laufen sollen die die links aus dem j9
+success sheet nehmen sollen und die bilder im drive ordner speichern sollen als comp
+bilder? wieso wurde das nicht gemacht, wo ist der haken"* — der Haken war, dass dieser
+Schritt **nur als Prosa hier stand**. Acht Einzelschritte, die jeder Lauf selbst in der
+richtigen Reihenfolge zusammensetzen musste, und beim ersten Sonderfall (leere Spalte G)
+brach er ab. Dieselbe Lage wie bei der Zeilen-Sperre (Schritt 2a) und der
+Vollständigkeitsprüfung (Schritt 7.2), bevor es dafür Skripte gab.
+
+**Zwei Dinge, die das Skript selbst absichert:**
+
+- **Leere Spalte G blockiert nicht mehr.** Ist unser Produktname noch nicht entschieden,
+  heißt der Ordner nur `<Konkurrent>` und die Bilder landen trotzdem darin. Sobald
+  Spalte G gefüllt ist, wird er **umbenannt** auf `<Konkurrent> - <Produktname>`, nicht
+  ein zweiter angelegt. Vorher entstand aus leerem G der Name `silvaya - ` mit hängendem
+  Trennstrich — und weil `gsheets.offen()` den Ordner **genau über diesen Namen** sucht,
+  hätte der nächste Lauf einen zweiten Ordner angelegt und alles erneut hochgeladen:
+  derselbe Schaden wie am 2026-08-28 mit `Dermaflex`/`dernaflex2`.
+- **Nachgereichte Links sind ein Einzeiler.** Kann eine AfterLib-UUID nicht aufgelöst
+  werden, schickt Jeannine die Facebook-Links, und sie werden **hinten angehängt**, damit
+  die Nummern der schon abgelegten Bilder gleich bleiben:
+
+  ```bash
+  python3 scripts/import_originale.py --j9 229 \
+      --ids "https://www.facebook.com/ads/library/?id=123, 456"
+  ```
+
+### AfterLib-UUIDs ohne AfterLib-Konto: endgültig nicht auflösbar
+
+Gemessen am 2026-12-09 mit Playwright: `https://app.afterlib.com/ads/<uuid>` antwortet
+mit **HTTP 200** und dem Titel „Shared ad | AfterLib", die Seite zeigt aber
+*„This ad didn't load — Sign in"*. Die Ad-Daten lädt sie erst nach Clerk-Login per API;
+ohne Konto kommt der Abruf gar nicht zustande. **Ein echter Browser hilft hier also
+nicht** — anders als bei facebook.com (§3c). In `.claude/settings.json` stehen
+`mcp__AfterLib__*` unter `permissions.allow`, aber `mcpServers` ist **leer** und im Repo
+gibt es keine `.mcp.json`: die Freigabe gilt für ein Werkzeug, das nie registriert wird.
+
+Offen ist dagegen die Werbebibliothek selbst. Wer den Werbetreibenden kennt — und den
+kennt man aus `page_name` der **einen** aufgelösten Ad —, findet dort dessen Ad-IDs:
+
+```bash
+node agent/search_ads.js --term "<Produktname>" --country SE --max 30
+node agent/search_ads.js --page-id <id> --country SE
+```
+
+**Das ordnet aber keine gefundene Ad einer UUID zu und darf es nicht.** Ein
+Werbetreibender schaltet mehr Ads als Jeannine verlinkt; welche zehn gemeint sind, sagt
+nur ihre Liste. Die gefundenen IDs gehören in den Bericht, damit Jeannine bestätigen oder
+die Links nachreichen kann — nie ungefragt in den Ordner. Die Suche ist wie `fetch_ad.js`
+gelegentlich flaky (am 2026-12-09 gab derselbe Aufruf erst 18 Treffer, dann 0): bis zu
+drei Versuche.
+
 1. **Arbeitsliste holen:**
 
    ```bash

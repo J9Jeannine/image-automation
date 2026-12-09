@@ -267,8 +267,27 @@ def offen(originale_id=None):
         if len(kand) != 1:                 # nie raten -- das macht der zeilen-matcher
             continue
         f = kand[0]
-        ordner_name = "%s - %s" % (z["competitor"] or f["competitor"], f["our_name"])
-        vorhanden = gdrive.find(originale_id, ordner_name)
+        konkurrent = z["competitor"] or f["competitor"]
+        # Spalte G (unser Produktname) kann leer sein -- dann ist der Name noch
+        # nicht entschieden. Frueher wurde daraus "silvaya - " mit haengendem
+        # Trennstrich, und weil der Ordner GENAU ueber diesen Namen gesucht wird,
+        # haette der naechste Lauf nach "silvaya - Silvelle" gesucht, ihn nicht
+        # gefunden und einen ZWEITEN Ordner angelegt -- derselbe Schaden wie am
+        # 2026-08-28 mit Dermaflex/dernaflex2. Deshalb heisst der Ordner bis zur
+        # Benennung nur "<Konkurrent>", und sobald Spalte G gefuellt ist, wird er
+        # umbenannt statt verdoppelt (scripts/import_originale.py).
+        braucht_produktnamen = not (f["our_name"] or "").strip()
+        if braucht_produktnamen:
+            ordner_name = konkurrent
+            vorhanden = gdrive.find(originale_id, ordner_name)
+        else:
+            ordner_name = "%s - %s" % (konkurrent, f["our_name"])
+            vorhanden = gdrive.find(originale_id, ordner_name)
+            if not vorhanden:
+                # Ein Ordner, der vor der Benennung angelegt wurde, heisst noch
+                # "<Konkurrent>". Den uebernehmen und umbenennen, nicht daneben
+                # einen zweiten anlegen.
+                vorhanden = gdrive.find(originale_id, konkurrent)
         bilder = []
         if vorhanden:
             bilder = [x for x in gdrive.listing(vorhanden["id"])
@@ -287,6 +306,7 @@ def offen(originale_id=None):
             "soll": len(z["ad_ids"]) + len(z["afterlib_unresolved"]),
             "afterlib_unresolved": z["afterlib_unresolved"],
             "ordner_name": ordner_name,
+            "braucht_produktnamen": braucht_produktnamen,
             "ordner_id": vorhanden["id"] if vorhanden else None,
             "bilder_vorhanden": len(bilder),
             "ad_links_column": f["ad_links_column"],

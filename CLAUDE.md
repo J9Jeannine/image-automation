@@ -66,7 +66,7 @@ niemand korrigiert sie. Vier Weckuhren sind kein Ablauf.
 
 | | |
 |---|---|
-| **zuerst** | `docs/workflow.md` **Schritt 2.0** — `gsheets.py offen` und `uebersprungen`, `zeilen-matcher` zum Gegenprüfen, `fetch_ads.sh` für die **neuen** Links aus dem J9 Success Sheet, Originale-Ordner anlegen/ergänzen, `QUELL-COPY_*.json`, `write-m` in die Ad-Link-Spalte. **Das ist der Schritt, der neue Produkte überhaupt erst sichtbar macht.** Ohne ihn findet der Lauf nur, was im Funnel Sheet schon als Kommentar steht. |
+| **zuerst** | `docs/workflow.md` **Schritt 2.0** — **ein Kommando: `python3 scripts/import_originale.py`** (seit 2026-12-09). Es holt die Arbeitsliste, ruft die **neuen** Links aus dem J9 Success Sheet gedrosselt ab, dedupliziert per MD5, legt den Originale-Ordner an **oder benennt ihn um**, lädt nur Fehlendes hoch, schreibt `QUELL-COPY_*.json`, zählt nach und füllt die Ad-Link-Spalte. Exit 0 = vollständig, Exit 1 = Lücke (Nummern im Bericht), Exit 2 = nichts offen. Den `zeilen-matcher` zum Gegenprüfen startet weiter der Lauf. **Das ist der Schritt, der neue Produkte überhaupt erst sichtbar macht.** Ohne ihn findet der Lauf nur, was im Funnel Sheet schon als Kommentar steht. |
 | **dann** | `docs/workflow.md` **Schritt 4a** — Originale-Ordner und `QUELL-COPY_*.json` einer Zeile prüfen und, wenn unvollständig, **in diesem Lauf** nachholen |
 | **nachher** | `docs/workflow.md` **Schritt 7.5** — pro Bild ein `bild-pruefer`, abgelehnte im selben Lauf nachrendern (max. 3 Versuche), Rest in `flagged_for_regeneration.json` |
 
