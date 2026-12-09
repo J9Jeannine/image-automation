@@ -169,9 +169,12 @@ def eine_zeile(eintrag, originale_id, trocken):
             "HAUPT-SESSION loest sie mit mcp__AfterLib__get_ad auf und schreibt sie mit "
             "'python3 agent/afterlib.py add <uuid> <ad_id>' in die Map -- genau so sind "
             "J9 226 und 227 am 2026-12-08 durchgelaufen. Fehlt mcp__AfterLib__* in der "
-            "Session, ist DAS der Befund; die oeffentliche Shared-Ad-Seite verlangt einen "
-            "Login und ist kein Ersatz. Bis dahin ist die Zeile mit den bekannten IDs "
-            "abgearbeitet."
+            "Session: mit ListConnectors nachsehen, NICHT raten. Am 2026-12-09 stand dort "
+            "'AfterLib  connected: true  enabledInChat: FALSE' -- der Konnektor ist also "
+            "eingerichtet und nur in der Session nicht aktiv, was Jeannine in ihren "
+            "claude.ai-Konnektor-Einstellungen umlegt. Die oeffentliche Shared-Ad-Seite "
+            "verlangt einen Login und ist kein Ersatz. Bis dahin ist die Zeile mit den "
+            "bekannten IDs abgearbeitet."
             % len(eintrag["afterlib_unresolved"]))
 
     if not eintrag["ad_ids"]:

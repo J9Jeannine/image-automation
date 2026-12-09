@@ -186,10 +186,26 @@ python3 agent/afterlib.py add <uuid> <ad_library_id> "J9 <zeile> <konkurrent>"
 python3 scripts/import_originale.py --j9 <zeile>
 ```
 
-**Fehlt `mcp__AfterLib__*` in der Session, ist das ein Befund für den Bericht — kein
-Beweis, dass es nicht geht.** Am 2026-12-09 war der Konnektor in der Session nicht
-vorhanden, einen Tag zuvor schon. Dann die Zeile mit den bekannten IDs abarbeiten und die
-offenen UUIDs melden, damit der nächste Lauf sie nachzieht.
+**Fehlt `mcp__AfterLib__*` in der Session, erst nachsehen, woran es liegt — und zwar mit
+`ListConnectors`, nicht durch Raten.** Am 2026-12-09 gemessen:
+
+```
+AfterLib   installState: connected   connected: true   enabledInChat: FALSE
+```
+
+Der Konnektor ist also **eingerichtet und verbunden**, seine Werkzeuge waren in dieser
+einen Session nur **nicht geladen**. Das ist kein Zugangsproblem und keine fehlende
+Freigabe — `.claude/settings.json` → `permissions.allow` enthält `mcp__AfterLib__*`
+längst. Es ist eine Einstellung pro Session/Umgebung, die **Jeannine** in ihren
+claude.ai-Konnektor-Einstellungen umlegt.
+
+Deshalb gehört in den Bericht genau dieser Satz, nicht „AfterLib geht nicht":
+
+> AfterLib ist verbunden, aber in dieser Session nicht aktiv (`enabledInChat: false`).
+> Bitte den Konnektor für die Umgebung `J9 Images` aktivieren, dann löst der nächste
+> Lauf die offenen UUIDs selbst auf.
+
+Bis dahin die Zeile mit den bekannten IDs abarbeiten und die offenen UUIDs melden.
 
 **Was nicht funktioniert und nicht weiter probiert werden soll:** die öffentliche Seite
 `https://app.afterlib.com/ads/<uuid>` antwortet mit HTTP 200 und dem Titel „Shared ad",
