@@ -152,6 +152,7 @@ def eine_zeile(eintrag, originale_id, trocken):
         "our_name": eintrag["our_name"] or None,
         "braucht_produktnamen": eintrag.get("braucht_produktnamen", False),
         "soll": eintrag["soll"],
+        "soll_laut_sheet": eintrag.get("soll_laut_sheet", eintrag["soll"]),
         "afterlib_unresolved": eintrag["afterlib_unresolved"],
         "nachgereichte_ids": eintrag.get("nachgereichte_ids") or [],
         "hochgeladen": [], "schon_da": [], "fehlgeschlagen": [],
@@ -241,6 +242,26 @@ def eine_zeile(eintrag, originale_id, trocken):
                             arbeit, qc] + list(eintrag["ad_ids"]),
                            capture_output=True, text=True, timeout=600)
         bericht["quellcopy_bau"] = (p.stdout or p.stderr or "")[-400:].strip()
+        # Kamen IDs nicht aus dem Sheet, muss das IM ORDNER stehen -- nicht nur im
+        # State. Wer spaeter den Ordner oeffnet, sieht sonst 13 Bilder und haelt
+        # alle fuer verlinkt. Die Datei reist mit den Bildern, der State nicht.
+        if os.path.exists(qc) and eintrag.get("nachgereichte_ids"):
+            try:
+                qd = json.load(open(qc))
+                qd["_herkunft"] = {
+                    "aus_dem_sheet": [i for i in eintrag["ad_ids"]
+                                      if i not in eintrag["nachgereichte_ids"]],
+                    "nachgereicht": eintrag["nachgereichte_ids"],
+                    "hinweis": (
+                        "Die unter 'nachgereicht' genannten Ad-IDs standen NICHT als "
+                        "aufloesbarer Link im J9 Success Sheet. Sie wurden ueber "
+                        "--ids hinzugefuegt. Wer diesen Ordner als Quell-Satz "
+                        "benutzt, prueft vorher, ob er wirklich gewollt ist."),
+                    "soll_laut_sheet": eintrag.get("soll_laut_sheet", eintrag["soll"]),
+                }
+                json.dump(qd, open(qc, "w"), ensure_ascii=False, indent=2)
+            except Exception as e:                                 # noqa: BLE001
+                bericht["quellcopy_herkunft_fehler"] = str(e)[:200]
         if os.path.exists(qc):
             try:
                 r = gdrive.doc(ord_info["id"],
@@ -329,6 +350,7 @@ def main():
             # soll bleibt, was das Sheet sagt: die nachgereichten Links ERSETZEN die
             # unaufgeloesten UUIDs, sie kommen nicht zusaetzlich dazu. Nur wenn mehr
             # nachgereicht wird als offen war, waechst das Soll.
+            e["soll_laut_sheet"] = e["soll"]
             e["soll"] = max(e["soll"], len(e["ad_ids"]))
             e["nachgereichte_ids"] = neu
 
