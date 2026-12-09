@@ -36,9 +36,23 @@ try: sys.exit(0 if json.load(open('$ZIEL/$1.json'))['ok'] else 1)
 except Exception: sys.exit(1)"
 }
 
+# Was schon da ist, wird nicht erneut geholt -- dieselbe Resume-Logik wie
+# CLAUDE.md 3a, nur eine Ebene tiefer. Ohne das holt ein zweiter Aufruf im selben
+# Zielordner alles noch einmal: jeder Abruf ist eine Gelegenheit, in den Bot-Schutz
+# zu laufen, und bei einem Wiederholungslauf sind das ausgerechnet die IDs, die
+# beim ersten Mal schon geklappt haben.
+TUN=()
+UEBERSPRUNGEN=0
+for id in "${IDS[@]}"; do
+  if geklappt "$id"; then UEBERSPRUNGEN=$((UEBERSPRUNGEN+1)); else TUN+=("$id"); fi
+done
+if [ "$UEBERSPRUNGEN" -gt 0 ]; then
+  echo "$UEBERSPRUNGEN von ${#IDS[@]} IDs liegen schon als Ergebnis vor -- nicht erneut geholt."
+fi
+
 # Erste Runde: in Wellen von PARALLEL.
 i=0
-for id in "${IDS[@]}"; do
+for id in ${TUN[@]+"${TUN[@]}"}; do
   hole "$id" &
   i=$((i+1))
   if [ $((i % PARALLEL)) -eq 0 ]; then wait; sleep "$PAUSE"; fi
