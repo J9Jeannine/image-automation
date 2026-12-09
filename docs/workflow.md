@@ -185,9 +185,15 @@ node agent/search_ads.js --page-id <id> --country SE
 **Das ordnet aber keine gefundene Ad einer UUID zu und darf es nicht.** Ein
 Werbetreibender schaltet mehr Ads als Jeannine verlinkt; welche zehn gemeint sind, sagt
 nur ihre Liste. Die gefundenen IDs gehören in den Bericht, damit Jeannine bestätigen oder
-die Links nachreichen kann — nie ungefragt in den Ordner. Die Suche ist wie `fetch_ad.js`
-gelegentlich flaky (am 2026-12-09 gab derselbe Aufruf erst 18 Treffer, dann 0): bis zu
-drei Versuche.
+die Links nachreichen kann — nie ungefragt in den Ordner.
+
+**Die Suche hat genau einen Schuss pro Zeitfenster.** Gemessen am 2026-12-09: der erste
+Aufruf lieferte 18 Ad-IDs, die **vier** darauf folgenden Aufrufe (mit 8 s Pause) jeweils
+**0** — die Werbebibliothek drosselt den Suchendpunkt nach dem ersten Treffer deutlich
+härter als die Detailseite einer einzelnen Ad. Anders als bei `fetch_ad.js` bringen
+Wiederholungen hier also **nichts**. Deshalb: das Ergebnis des ersten Aufrufs **sofort
+wegschreiben** und weiterverwenden, nicht erneut suchen. Kommt 0 zurück, ist das kein
+Beweis, dass es keine Ads gibt.
 
 1. **Arbeitsliste holen:**
 
