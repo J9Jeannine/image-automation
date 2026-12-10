@@ -164,55 +164,93 @@ Vollständigkeitsprüfung (Schritt 7.2), bevor es dafür Skripte gab.
       --ids "https://www.facebook.com/ads/library/?id=123, 456"
   ```
 
-### Unaufgelöste AfterLib-UUIDs: die Haupt-Session löst sie auf, nichts anderes
+### Unaufgelöste AfterLib-UUIDs: die REST-API löst sie auf — in jedem Lauf
 
 **Seit Dezember 2026 stehen in J9 Spalte C ausschließlich AfterLib-Links** — gemessen am
-2026-12-09 an den Zeilen 225 bis 229: kein einziger Facebook-Link mehr. Die Zeilen, die
-trotzdem durchlaufen (J9 226 Movelle, 227 NiskaVire), laufen **nur** deshalb durch, weil
-ihre UUIDs in `config/afterlib_map.json` stehen. Die Notizen dort sagen, woher:
-*„aufgeloest 2026-12-08 ueber AfterLib get_ad"*.
+2026-12-09 an den Zeilen 225 bis 229: kein einziger Facebook-Link mehr. Ohne einen Weg,
+eine UUID aufzulösen, fällt damit **jede neue Zeile** aus der Arbeitsliste.
 
-**Der richtige Weg ist also der Konnektor, und er ist der einzige.** Steht in der
-Arbeitsliste etwas unter `afterlib_unresolved`, erledigt das die **Haupt-Session** selbst
-(CLAUDE.md §0.2: *„afterlib darf immer aufgerufen werden"*, niemals über einen
-Unter-Agenten):
+**Seit dem 2026-12-10 ist dieser Weg die REST-API, nicht mehr der MCP-Konnektor.**
+Der Konnektor ist an die Session gebunden: am 2026-12-10 stand er auf `connected: true`
+bei `enabledInChat: false`, und kein `mcp__AfterLib__*` war geladen. Ein unbeaufsichtigter
+Lauf kann daran nichts ändern — er kann keinen Konnektor einschalten und niemanden fragen
+(CLAUDE.md §0). Ein **API-Schlüssel** ist nicht an die Session gebunden: er steht als
+Secret `AFTERLIB_API_KEY` in der Cloud-Umgebung `J9 Images` und ist in jedem geplanten
+Lauf da.
+
+Vollständige SOP: **`docs/afterlib-api-SOP.md`**. Client: `agent/afterlib_api.py`.
 
 ```bash
-# 1. pro offener UUID: mcp__AfterLib__get_ad bzw. get_ad_by_link aufrufen
-#    und die adLibraryId ablesen
-# 2. in die Map schreiben, damit jeder spaetere Lauf sie ohne AfterLib kennt:
-python3 agent/afterlib.py add <uuid> <ad_library_id> "J9 <zeile> <konkurrent>"
-# 3. committen und auf den Default-Branch pushen -- sonst ist die Map morgen wieder leer
+# einmal pro Lauf: Verbindung, API-Version und Credits pruefen
+python3 agent/afterlib_api.py pruefen
+
+# offene UUIDs aufloesen -- schreibt sie zugleich in config/afterlib_map.json
+python3 agent/afterlib_api.py aufloesen <uuid> <uuid> ...
+
+# danach laeuft die Zeile normal durch
 python3 scripts/import_originale.py --j9 <zeile>
 ```
 
-**Fehlt `mcp__AfterLib__*` in der Session, erst nachsehen, woran es liegt — und zwar mit
-`ListConnectors`, nicht durch Raten.** Am 2026-12-09 gemessen:
+`agent/afterlib.py` → `ad_ids()` macht Schritt zwei inzwischen **von selbst**: findet der
+Parser eine UUID, die die Map nicht kennt, und steht `AFTERLIB_API_KEY` in der Umgebung,
+holt er die `adLibraryId` über die API nach und schreibt sie in die Map. Die Map ist damit
+nur noch ein Cache, keine Voraussetzung mehr. Der Commit der Map ist weiter sinnvoll
+(spart Aufrufe), aber kein Blocker: eine nicht gepushte Map kostet ab jetzt nur noch
+Credits, nicht die ganze Zeile.
 
+#### Die Bilder kommen aus `media-download`, nicht aus einer Vorschau
+
+Der eigentliche Gewinn der API ist nicht die ID, sondern die Datei:
+
+```bash
+python3 agent/afterlib_api.py bilder <uuid> <lokaler_zielordner>
 ```
-AfterLib   installState: connected   connected: true   enabledInChat: FALSE
+
+`POST /v1/ads/<uuid>/media-download` mit `{"assetId": N}` liefert eine `downloadUrl` auf
+die **Originaldatei**, die der Werbetreibende hochgeladen hat. Damit entfällt für
+AfterLib-Links der ganze Playwright-Umweg über facebook.com und dessen Bot-Schutz.
+
+- Der Link ist ein **Einmal-Link mit 2 Minuten Gültigkeit**. Sofort laden, nie speichern,
+  nie weitergeben — dieselbe Disziplin wie bei den fbcdn-Links (CLAUDE.md §3b).
+- `primaryMedia.url` und `media[].previewUrl` sind **Vorschauen** unter 600 px und
+  verletzen §2a. Nie herunterladen.
+- Rate Limit 120 pro Schlüssel / 600 pro Konto je 60 s; der Client drosselt auf 90 und
+  wartet bei 429 die Sekunden aus `Retry-After` ab.
+
+**Das dürfen die Unter-Agenten selbst.** `python3 agent/afterlib_api.py` ist `Bash`, kein
+Konnektor — CLAUDE.md §0 Punkt 2 greift nicht. Der Agent `ad-bild-holer` nimmt bei einem
+AfterLib-Link deshalb die API und bei einem Facebook-Link weiter `agent/fetch_ad.js`.
+
+#### Fehlt der Schlüssel, wird nicht gesucht
+
+```bash
+test -n "${AFTERLIB_API_KEY:-}" && echo vorhanden || echo FEHLT
 ```
 
-Der Konnektor ist also **eingerichtet und verbunden**, seine Werkzeuge waren in dieser
-einen Session nur **nicht geladen**. Das ist kein Zugangsproblem und keine fehlende
-Freigabe — `.claude/settings.json` → `permissions.allow` enthält `mcp__AfterLib__*`
-längst. Es ist eine Einstellung pro Session/Umgebung, die **Jeannine** in ihren
-claude.ai-Konnektor-Einstellungen umlegt.
+Fehlt er, oder antwortet die API mit `402 PAYMENT_REQUIRED` (Credits leer), gehört das
+als Befund in den Bericht — mit diesem Satz:
 
-Deshalb gehört in den Bericht genau dieser Satz, nicht „AfterLib geht nicht":
+> `AFTERLIB_API_KEY` fehlt in der Umgebung `J9 Images`. Deshalb konnten die UUIDs
+> <…> nicht aufgelöst werden. Bitte den Schlüssel als Secret hinterlegen; der nächste
+> Lauf holt die Ads dann selbst.
 
-> AfterLib ist verbunden, aber in dieser Session nicht aktiv (`enabledInChat: false`).
-> Bitte den Konnektor für die Umgebung `J9 Images` aktivieren, dann löst der nächste
-> Lauf die offenen UUIDs selbst auf.
+**Und dann wird nichts ersetzt.** Kein `agent/search_ads.js`, keine Suche in der
+öffentlichen Werbebibliothek, kein „ähnliches" Bild. Am 2026-12-10 hat genau dieser
+Rückfall für `frimod`/Rovelle **9 von 20** Ads geliefert und vier Bilder eines fremden
+Produkts (Purixin, Gicht) in den Originale-Ordner gebracht. Jeannine dazu: *„wir wollen
+keine anderen komischen Bilder haben sondern sollen die original bilder sein"*. Eine
+fehlende Ad ist ein Befund; ein fremdes Bild im Ordner ist ein Schaden, der sich durch
+die ganze Zeile zieht — er landet im LOCKED STRING, im Render und in der Ad-Copy.
 
-Bis dahin die Zeile mit den bekannten IDs abarbeiten und die offenen UUIDs melden.
+`agent/search_ads.js` bleibt ausschließlich für Zeilen, die **gar keinen** AfterLib-Link
+haben.
 
 **Was nicht funktioniert und nicht weiter probiert werden soll:** die öffentliche Seite
 `https://app.afterlib.com/ads/<uuid>` antwortet mit HTTP 200 und dem Titel „Shared ad",
 zeigt aber *„This ad didn't load — Sign in"* und fragt die Ad-Daten gar nicht ab, solange
 keine Clerk-Sitzung besteht. Ein echter Browser hilft hier also **nicht** — anders als bei
-facebook.com (§3c). An undokumentierten API-Routen des Dienstes vorbeizuprobieren ist
-kein zulässiger Ersatz für den Konnektor.
+facebook.com (§3c). Der Weg ist die dokumentierte API mit Schlüssel, nicht das Umgehen
+der Anmeldung.
 
 ### Notlösung, wenn der Konnektor fehlt und es nicht warten kann
 
@@ -240,7 +278,7 @@ Beweis, dass es keine Ads gibt.
 **Was so in den Ordner kommt, bleibt vorläufig.** `scripts/import_originale.py --ids`
 schreibt die betroffenen Ad-IDs als `_herkunft.nachgereicht` in
 `QUELL-COPY_<Konkurrent>.json`, zusammen mit `soll_laut_sheet`. Sobald der
-AfterLib-Konnektor die UUIDs auflöst, **gegen diese Liste prüfen**: stimmen die IDs
+die AfterLib-API die UUIDs auflöst, **gegen diese Liste prüfen**: stimmen die IDs
 überein, ist der Satz bestätigt; steht dort eine ID, die in der aufgelösten Liste nicht
 vorkommt, ist es die falsche Ad und sie muss weg. So korrigiert sich die Notlösung
 selbst, statt stillschweigend zum Dauerzustand zu werden.
@@ -271,10 +309,13 @@ selbst, statt stillschweigend zum Dauerzustand zu werden.
 3. **Beide Linkformen in J9 Spalte C sind richtig:**
    `https://www.facebook.com/ads/library/?id=<ziffern>` und, seit Dezember 2026,
    `https://app.afterlib.com/ads/<uuid>`. `agent/afterlib.py` übersetzt die UUID über
-   `config/afterlib_map.json` in die Meta-Ad-Library-ID; das passiert in `offen` von
-   selbst. Steht etwas in `afterlib_unresolved`, ist das **kein** Grund zu überspringen,
-   sondern ein Befund für den Bericht — die Zeile wird mit den bekannten IDs abgearbeitet.
-   Das AfterLib-Vorschaubild ist 600 × 600 px und verletzt §2a; gebraucht wird allein die ID.
+   `config/afterlib_map.json` in die Meta-Ad-Library-ID; was dort fehlt, holt es seit dem
+   2026-12-10 selbst über die REST-API nach, sofern `AFTERLIB_API_KEY` gesetzt ist. Beides
+   passiert in `offen` von selbst. Steht danach noch etwas in `afterlib_unresolved`, ist das
+   **kein** Grund zu überspringen, sondern ein Befund für den Bericht — die Zeile wird mit
+   den bekannten IDs abgearbeitet und es wird **nichts** ersatzweise gesucht.
+   Die AfterLib-**Vorschau** ist 600 × 600 px und verletzt §2a; das Originalbild kommt aus
+   `POST /ads/<uuid>/media-download` (`docs/afterlib-api-SOP.md`).
 
 4. **Bilder und Copy holen — GEDROSSELT.** Pro Zeile EIN Agent `ad-bild-holer`:
 

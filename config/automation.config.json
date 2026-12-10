@@ -536,5 +536,35 @@
     "liste": [
       "Venosia"
     ]
+  },
+  "afterlib": {
+    "_comment": "Seit 2026-12-10: AfterLib-Links werden ueber die REST-API aufgeloest und die ORIGINALBILDER ueber media-download geholt -- nicht mehr ueber den MCP-Konnektor. Der Konnektor ist an die Session gebunden (am 2026-12-10 enabledInChat=false) und fehlt damit in jedem unbeaufsichtigten Lauf. SOP: docs/afterlib-api-SOP.md",
+    "api_basis": "https://api.afterlib.com/v1",
+    "api_version_erwartet": "3.0",
+    "schluessel_umgebungsvariable": "AFTERLIB_API_KEY",
+    "schluessel_ablage": "Cloud-Umgebung 'J9 Images' -> Secrets. NIE im Repo.",
+    "client": "agent/afterlib_api.py",
+    "endpunkte": {
+      "konto_pruefen": "GET /account",
+      "ad": "GET /ads/{uuid}",
+      "ad_per_link": "GET /ads/lookup?link={link}",
+      "original_bild": "POST /ads/{uuid}/media-download  {\"assetId\": N} -> downloadUrl"
+    },
+    "rate_limit": {
+      "dokumentiert_pro_schluessel_60s": 120,
+      "dokumentiert_pro_konto_60s": 600,
+      "eigene_drossel_pro_60s": 90
+    },
+    "download_url_gueltig_sekunden": 120,
+    "bildquelle_pflicht": "media-download",
+    "bildquelle_verboten": [
+      "primaryMedia.url",
+      "media[].previewUrl",
+      "jede URL mit stp=dst-jpg_s600x600 -- Verstoss gegen CLAUDE.md 2a"
+    ],
+    "kein_rueckfall_auf_suche": true,
+    "kein_rueckfall_begruendung": "Am 2026-12-10 hat die Ersatzsuche in der oeffentlichen Werbebibliothek fuer frimod/Rovelle 9 von 20 Ads geliefert und vier Bilder eines fremden Produkts (Purixin) mit in den Ordner gebracht. Jeannine: 'wir wollen keine anderen komischen Bilder haben sondern sollen die original bilder sein'. Laesst sich eine UUID nicht aufloesen, ist das ein Befund fuer den Bericht -- es wird NICHT gesucht.",
+    "fallback_playwright": "agent/fetch_ad.js -- nur fuer Facebook-Ad-Library-Links und wenn die API zu einer Ad keine Medien kennt",
+    "netzwerk": "Alle AfterLib-Hosts sind aus der Sandbox erreichbar (gemessen 2026-12-10). Es ist nichts freizuschalten; es fehlt nur der Schluessel."
   }
 }

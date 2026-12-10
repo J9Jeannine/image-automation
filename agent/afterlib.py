@@ -39,6 +39,15 @@ Lauf sie ohne AfterLib-Verbindung lesen kann. Eine UUID, die dort fehlt, wird
 NICHT verschwiegen: sie kommt als `afterlib_unresolved` in die Arbeitsliste,
 damit der Lauf sie meldet, statt die Zeile stumm zu ueberspringen.
 
+Seit dem 2026-12-10 bleibt es nicht beim Melden: steht AFTERLIB_API_KEY in der
+Umgebung, loest `ad_ids()` offene UUIDs selbst ueber die REST-API auf und
+schreibt sie in die Map. Die Map ist damit nur noch ein Cache. Grund: am
+2026-12-10 war der MCP-Konnektor in der Session nicht geladen, 48 Links aus J9
+231-233 blieben offen, und die Ersatzsuche in der Werbebibliothek lieferte 9 von
+20 Ads plus vier Bilder eines fremden Produkts. Jeannine dazu: "wir wollen keine
+anderen komischen Bilder haben sondern sollen die original bilder sein".
+Vollstaendig: docs/afterlib-api-SOP.md.
+
 Aufruf
 ------
     python3 agent/afterlib.py ids "<text mit links>"   # IDs + offene UUIDs
@@ -103,7 +112,50 @@ def ad_ids(text):
                 ids.append(ziel)
         elif key not in unresolved:
             unresolved.append(key)
+
+    if unresolved:
+        # Seit 2026-12-10: was die Map nicht kennt, holt die REST-API selbst --
+        # sofern AFTERLIB_API_KEY in der Umgebung steht. Vorher fiel die ganze
+        # Zeile aus der Arbeitsliste, weil niemand die UUID aufloesen konnte und
+        # der MCP-Konnektor in einem unbeaufsichtigten Lauf nicht verfuegbar ist.
+        # Siehe docs/afterlib-api-SOP.md.
+        nachgezogen = api_nachziehen(unresolved)
+        if nachgezogen:
+            # Reihenfolge der Zelle wiederherstellen: die nachgezogenen IDs
+            # gehoeren an die Stelle ihres Links, nicht ans Ende. Dafuer wird der
+            # Text ein zweites Mal gelesen, jetzt mit vollstaendiger Map.
+            ids, unresolved = [], []
+            for tr in muster.finditer(text):
+                uuid, fb = tr.group(1), tr.group(2)
+                treffer = fb or nachgezogen.get((uuid or "").lower()) \
+                    or m.get((uuid or "").lower())
+                if treffer:
+                    treffer = str(treffer)
+                    if treffer not in ids:
+                        ids.append(treffer)
+                elif uuid and uuid.lower() not in unresolved:
+                    unresolved.append(uuid.lower())
     return ids, unresolved
+
+
+def api_nachziehen(uuids):
+    """Offene UUIDs ueber die AfterLib-REST-API aufloesen.
+
+    Gibt {uuid: ad_library_id} der neu aufgeloesten zurueck, oder {} wenn das
+    nicht geht. Wirft NIE -- `ad_ids()` ist der Parser und darf an einer fehlenden
+    Verbindung nicht scheitern. Der Befund entsteht ohnehin dadurch, dass die UUID
+    in `unresolved` stehen bleibt und so in den Abschlussbericht kommt.
+    """
+    if not uuids:
+        return {}
+    if not (os.environ.get("AFTERLIB_API_KEY") or "").strip():
+        return {}
+    try:
+        import afterlib_api
+        erg = afterlib_api.aufloesen(uuids)
+    except Exception:
+        return {}
+    return erg.get("aufgeloest") or {}
 
 
 def add(uuid, ad_library_id, notiz=""):

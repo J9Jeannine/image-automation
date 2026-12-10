@@ -30,6 +30,12 @@ Deshalb, in jedem Lauf, in jedem Trigger:
    eine Regel, AfterLib dürfe nur über einen Unter-Agenten laufen, ist die hier
    überschrieben — ein Unter-Agent hätte dafür keine Freigabe und der Lauf bliebe
    nachts stehen. `mcp__AfterLib__*` steht in `.claude/settings.json` → `permissions.allow`.
+
+   **Seit dem 2026-12-10 braucht AfterLib diesen Konnektor aber nicht mehr.** Der Weg ist
+   die REST-API über `python3 agent/afterlib_api.py` mit dem Secret `AFTERLIB_API_KEY`
+   (§4d). Das ist `Bash`, kein Konnektor — **deshalb dürfen es die Unter-Agenten selbst**,
+   und der `ad-bild-holer` holt die Originalbilder ab jetzt darüber. Der Konnektor bleibt
+   als zweiter Weg erlaubt, ist aber nicht mehr nötig.
 3. **Die Freigabeliste steht im Repo:** `.claude/settings.json` → `permissions.allow`.
    Sie wird mit dem Branch ausgecheckt und gilt damit in jeder Trigger-Session. Fehlt
    dort ein Werkzeug, das die Routine braucht, ist das ein Befund für den Bericht — kein
@@ -691,6 +697,64 @@ Zeile 112 (`Peravelle`, Code 153). Ordner `hämorfrei - Peravelle` unter `Origin
 Drive-ID `19Rbcr_-kf0i9wZIPDZol_rH0uTjm1UqT`, 7 Bilder + `QUELL-COPY_hämorfrei.json`. Link
 in `Winning Products!D112`, J9 Success Sheet `D234` = `Yes`.
 
+## 4d. AfterLib läuft über die REST-API, nicht über den Konnektor (blockierend)
+
+Auftrag von Jeannine am 2026-12-10: *„Update the existing Image Creation Routine to
+permanently use the AfterLib API through the AFTERLIB_API_KEY secret in the cloud
+environment. Ensure that every scheduled execution can automatically access AfterLib
+without requiring manual authentication."*
+
+**Warum.** Der MCP-Konnektor ist an die **Session** gebunden. Am 2026-12-10 stand er auf
+`connected: true` bei `enabledInChat: false` — kein einziges `mcp__AfterLib__*` war
+geladen. Ein unbeaufsichtigter Lauf kann daran nichts ändern: er schaltet keinen
+Konnektor ein und fragt niemanden (§0). Folge an diesem Tag: J9 **231, 232, 233**
+(Virelia, Rovelle, ProteVelle) mit zusammen **48 AfterLib-Links** und **null** auflösbaren
+Ad-IDs. Ein API-Schlüssel ist nicht an die Session gebunden.
+
+| | |
+|---|---|
+| Umgebungsvariable | `AFTERLIB_API_KEY` |
+| Ablage | Cloud-Umgebung **J9 Images** → Secrets. **Nie im Repo.** |
+| Client | `agent/afterlib_api.py` |
+| SOP | `docs/afterlib-api-SOP.md` |
+| Config | `config/automation.config.json` → `afterlib` |
+
+Verbindlich, in jedem Trigger:
+
+1. **Die Originalbilder kommen aus `POST /v1/ads/<uuid>/media-download`.** Das ist die
+   Datei, die der Werbetreibende hochgeladen hat. `primaryMedia.url` und
+   `media[].previewUrl` sind Vorschauen unter 600 px und verletzen §2a — nie laden.
+   Die `downloadUrl` ist ein **Einmal-Link mit 2 Minuten Gültigkeit**: sofort laden, nie
+   speichern, nie weitergeben (gleiche Disziplin wie §3b).
+2. **Unter-Agenten dürfen das.** `python3 agent/afterlib_api.py` ist `Bash`, kein
+   Konnektor; §0 Punkt 2 greift nicht. `ad-bild-holer` nimmt bei einem AfterLib-Link die
+   API und bei einem Facebook-Link weiter `agent/fetch_ad.js`.
+3. **Fehlt der Schlüssel, wird NICHT gesucht.** Kein `agent/search_ads.js`, keine Suche in
+   der öffentlichen Werbebibliothek, kein „ähnliches" Bild — sondern ein Befund im
+   Bericht mit den offenen UUIDs. Dasselbe bei HTTP `402 PAYMENT_REQUIRED`
+   (AfterLib-Credits leer).
+
+   **Das ist der teure Teil dieser Regel.** Am 2026-12-10 ist die Routine ersatzweise in
+   die Werbebibliothek ausgewichen und hat für `frimod`/Rovelle **9 von 20** Ads gefunden
+   — und vier Bilder eines **fremden Produkts** (Purixin, Gicht) mit in den
+   Originale-Ordner gelegt. Jeannine dazu: *„wir wollen keine anderen komischen Bilder
+   haben sondern sollen die original bilder sein"*. Eine fehlende Ad ist ein Befund; ein
+   fremdes Bild im Ordner zieht sich durch LOCKED STRING, Render und Ad-Copy und kostet
+   einen ganzen Lauf.
+
+   `agent/search_ads.js` bleibt ausschließlich für Zeilen, die **gar keinen**
+   AfterLib-Link haben.
+4. **Rate Limit einhalten:** 120 pro Schlüssel und 600 pro Konto je 60 s. Der Client
+   drosselt auf 90 und wartet bei 429 die Sekunden aus `Retry-After` ab. Nicht aufdrehen.
+5. **`config/afterlib_map.json` ist nur noch ein Cache.** `agent/afterlib.py` →
+   `ad_ids()` holt fehlende UUIDs selbst über die API nach. Eine nicht gepushte Map kostet
+   ab jetzt Credits, nicht die ganze Zeile.
+
+**Am Netzwerk ist nichts zu tun.** Gemessen am 2026-12-10 aus der Sandbox:
+`api.afterlib.com/v1/health` → `{"success":true,"version":"3.0"}`, `app.afterlib.com` und
+`afterlib.com` → HTTP 200. Die 403 auf unauthentifizierten Ad-Pfaden ist Cloudflare
+(`cf-mitigated: challenge`), keine Netzsperre, und entfällt mit dem `Bearer`-Header.
+
 ## 4b. Bild-Upload — ein `curl`-Call, keine Zugangsdaten
 
 Bilder kommen per **einem `curl`-Call pro Bild** in Drive, gegen den Apps-Script-Endpunkt in
@@ -715,6 +779,7 @@ curl -sS -L "<endpoint aus config/automation.config.json -> upload_method.endpoi
 - Ablauf: `docs/workflow.md`
 - Sprache: `docs/language-rules.md`
 - Bild-Upload: `docs/drive-upload-method.md` (Kurz-SOP: `docs/drive-upload-SOP.md`)
+- AfterLib: `docs/afterlib-api-SOP.md` (Client: `agent/afterlib_api.py`)
 - Konfiguration: `config/automation.config.json`
 - Trigger-Prompt: `automation/trigger-prompt.md`
 
