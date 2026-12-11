@@ -124,19 +124,45 @@ def etikett(labels):
     return ", ".join(labels)       # unerwartete Beschriftung: nichts erfinden
 
 
+# Unsichtbare Zeichen, die Meta/Facebook in Ad-Texte streut: Zero-Width-Space
+# und Verwandte, dazu das geschuetzte Leerzeichen. Sie sind im Bild und in der
+# Tabelle nicht zu sehen, machen aber zwei sonst gleiche Texte ungleich.
+UNSICHTBAR = re.compile(r"[\u200b\u200c\u200d\u2060\ufeff]")
+
+
+def normal(text):
+    """Vergleichsform eines Copy-Felds: ohne unsichtbare Zeichen, ohne
+    Mehrfach-Leerraum, ohne Rand.
+
+    Grund, belegt am 2026-12-11 an Rovelle FI: die Quell-Copys der Ads 1 und 5
+    waren Wort fuer Wort gleich und unterschieden sich NUR durch 22 eingestreute
+    U+200B. Der exakte Vergleich hat sie fuer zwei verschiedene Copys gehalten,
+    sie gingen an zwei Uebersetzer-Agenten, und in der Tabelle standen zwei
+    Zeilen mit zwei verschiedenen englischen Fassungen desselben Textes.
+    Genau das verbietet CLAUDE.md 2c ("Vorher gruppieren, nicht hinterher").
+    """
+    return re.sub(r"\s+", " ", UNSICHTBAR.sub("", text or "")).strip()
+
+
 def falte(zeilen):
     """Zeilen mit identischer Copy zu einer zusammenlegen.
 
     Verglichen wird der ganze Text (Zielsprache UND Englisch), nicht nur der
     Primary Text -- zwei Ads mit gleichem Primary Text aber verschiedener
-    Headline sind NICHT dieselbe Copy. Reihenfolge: die der ersten Ad der
-    Gruppe. Eine Gruppe ohne jeden Text wird nicht gefaltet, sonst
-    verschwinden leere Ads stillschweigend zu einer einzigen Zeile.
+    Headline sind NICHT dieselbe Copy. Verglichen wird in der Form aus
+    `normal()`, damit unsichtbare Zeichen keine Gruppe sprengen. Reihenfolge:
+    die der ersten Ad der Gruppe. Eine Gruppe ohne jeden Text wird nicht
+    gefaltet, sonst verschwinden leere Ads stillschweigend zu einer Zeile.
+
+    Zweiter Rueckgabewert: Gruppen, deren ZIELSPRACHE gleich ist, deren
+    englische Spalten aber auseinandergehen. Das ist kein Formatproblem,
+    sondern der Beweis, dass derselbe Quelltext zweimal uebersetzt wurde.
+    Sie werden NICHT stillschweigend zusammengelegt, sondern gemeldet.
     """
     ordnung, gruppen = [], {}
     for z in zeilen:
-        schluessel = tuple(z[1:7])
-        if not any(c.strip() for c in schluessel):
+        schluessel = tuple(normal(c) for c in z[1:7])
+        if not any(c for c in schluessel):
             schluessel = ("__leer__", z[0])          # leere Ads bleiben einzeln
         if schluessel not in gruppen:
             gruppen[schluessel] = []
@@ -147,7 +173,21 @@ def falte(zeilen):
         g = gruppen[s]
         erste = g[0]
         raus.append([etikett([z[0] for z in g])] + list(erste[1:7]))
-    return raus
+
+    # Zielsprache gleich, Englisch verschieden -> getrennte Zeilen, aber Befund.
+    nach_ziel = {}
+    for z in raus:
+        ziel = tuple(normal(c) for c in z[1:4])
+        if not any(ziel):
+            continue
+        nach_ziel.setdefault(ziel, []).append(z[0])
+    warnungen = [{"zeilen": labels,
+                  "befund": "Gleiche Copy in der Zielsprache, aber verschiedene "
+                            "englische Fassung. Dieselbe Quell-Copy wurde zweimal "
+                            "uebersetzt (CLAUDE.md 2c). Eine Fassung waehlen und "
+                            "die Zeilen zu einer zusammenlegen."}
+                 for labels in nach_ziel.values() if len(labels) > 1]
+    return raus, warnungen
 
 
 def breit(zeilen7):
@@ -250,7 +290,7 @@ def main():
     if zeilen and zeilen[0][:1] == [KOPF[0]]:
         zeilen = zeilen[1:]                        # Kopfzeile mitgeliefert: wegnehmen
     zeilen7 = pruefe(zeilen)
-    gefaltet = falte(zeilen7)
+    gefaltet, warnungen = falte(zeilen7)
     zeilen9 = breit(gefaltet)
     zusammengelegt = len(zeilen7) - len(gefaltet)
     englisch = any(z[4].strip() or z[5].strip() or z[6].strip() for z in zeilen7)
@@ -262,6 +302,7 @@ def main():
                           "id": tab["id"], "blatt": erg["blatt"],
                           "ads": len(zeilen7), "zeilen": erg["zeilen"],
                           "zusammengelegt": zusammengelegt,
+                          "copy_warnungen": warnungen,
                           "englisch_spalten": englisch,
                           "link": "https://docs.google.com/spreadsheets/d/%s/edit" % tab["id"],
                           "verifiziert": True}, ensure_ascii=False, indent=2))
@@ -270,7 +311,8 @@ def main():
     erg = als_csv(folder_id, produkt, markt, zeilen9)
     print(json.dumps({
         "weg": "csv", "ok": True, "ads": len(zeilen7), "zeilen": len(zeilen9),
-        "zusammengelegt": zusammengelegt, "englisch_spalten": englisch, **erg,
+        "zusammengelegt": zusammengelegt, "englisch_spalten": englisch,
+        "copy_warnungen": warnungen, **erg,
         "warum": "Im Lieferordner lag keine Tabelle. Der Service-Account darf in Drive "
                  "keine Datei anlegen (kein Speicher-Kontingent), also auch keine "
                  "Tabelle -- nur eine bestehende befuellen.",
