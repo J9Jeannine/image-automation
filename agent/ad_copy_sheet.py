@@ -44,6 +44,19 @@ fortlaufend 1-10 gerendert. "AD 7" im Lieferordner ist dort Quell-Ad 9.
 
 ## Warum das Skript zwei Wege kennt
 
+DREI WEGE ZUR TABELLE, in dieser Reihenfolge
+-------------------------------------------
+1. Es liegt schon eine Tabelle "AD-COPY <Produkt> <Markt>" im Lieferordner -> fuellen.
+2. Der Apps-Script-Endpunkt kennt die Aktion "sheet" -> er legt sie an (laeuft in
+   Jeannines Konto). Siehe lege_tabelle_an() weiter unten.
+3. Beides nicht da -> CSV, und die HAUPT-SESSION legt die Tabelle mit dem
+   Drive-Konnektor an: mcp__Google-Drive__create_file, title "AD-COPY <Produkt> <Markt>",
+   parentId = Lieferordner, contentMimeType "application/vnd.google-apps.spreadsheet".
+   Der Konnektor arbeitet mit Jeannines Konto und hat Kontingent; die Datei gehoert
+   danach ihr. Anschliessend dieses Skript erneut aufrufen. Belegt am 2026-12-14 fuer
+   Polviora und Silmiora. Unter-Agenten duerfen das NICHT (CLAUDE.md 0 Punkt 2), die
+   Haupt-Session schon.
+
 Der Service-Account kann in Drive KEINE Datei anlegen -- kein Speicher-
 Kontingent, 403 "Service Accounts do not have storage quota" (siehe
 agent/gdrive.py). Eine native Google-Tabelle kann er also nicht erzeugen,
@@ -317,11 +330,18 @@ def main():
         "warum": "Im Lieferordner lag keine Tabelle. Der Service-Account darf in Drive "
                  "keine Datei anlegen (kein Speicher-Kontingent), also auch keine "
                  "Tabelle -- nur eine bestehende befuellen.",
-        "was_jetzt": "Die CSV in Drive oeffnen und 'Mit Google Sheets oeffnen' waehlen, "
-                     "oder einmalig eine leere Tabelle 'AD-COPY <Produkt> <Markt>' in "
-                     "den Ordner legen. Ab dann befuellt die Routine sie von allein.",
+        "was_jetzt": "Die HAUPT-SESSION legt die leere Tabelle selbst an, mit dem "
+                     "Drive-Konnektor: mcp__Google-Drive__create_file mit title "
+                     "'AD-COPY <Produkt> <Markt>', parentId = Lieferordner und "
+                     "contentMimeType 'application/vnd.google-apps.spreadsheet'. Der "
+                     "Konnektor arbeitet mit Jeannines Konto, nicht mit dem "
+                     "Service-Account, und hat deshalb Kontingent. Danach dieses Skript "
+                     "noch einmal aufrufen -- es findet die Tabelle und fuellt sie. "
+                     "Belegt am 2026-12-14 fuer Polviora und Silmiora. Geht der "
+                     "Konnektor nicht (unbeaufsichtigter Lauf, Konnektor aus), bleibt "
+                     "die CSV und die Apps-Script-Aktion 'sheet' ist der Weg.",
         "bericht": "Ad-Copy liegt als CSV im Lieferordner, nicht als Tabelle -- "
-                   "einmalige Handarbeit noetig.",
+                   "Tabelle ueber den Drive-Konnektor anlegen und erneut aufrufen.",
     }, ensure_ascii=False, indent=2))
     return 3
 
