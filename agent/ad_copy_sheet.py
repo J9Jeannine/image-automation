@@ -64,6 +64,7 @@ import json
 import os
 import re
 import sys
+import urllib.request
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -241,6 +242,46 @@ def als_csv(folder_id, produkt, markt, zeilen9):
     return {"name": name, "id": erg["id"], "link": erg["link"], "bytes": erg["bytes"]}
 
 
+def lege_tabelle_an(folder_id, produkt, markt):
+    """Leere Google-Tabelle im Lieferordner anlegen -- ueber den Apps-Script-Endpunkt.
+
+    Warum nicht direkt: der Service-Account dieser Routine kann in Drive ueberhaupt keine
+    Datei anlegen. Drive antwortet mit 403 "Service Accounts do not have storage quota".
+    Gemessen am 2026-12-14 beim Versuch, "AD-COPY Polviora FI" anzulegen. Deshalb bleibt
+    nur der Endpunkt aus CLAUDE.md 4b -- der laeuft in Jeannines Konto und hat ihr
+    Kontingent.
+
+    Das setzt voraus, dass im Script-Editor die Fassung von apps-script/Code.gs mit der
+    Aktion "sheet" bereitgestellt ist. Ist sie es nicht, antwortet der Endpunkt mit HTML
+    statt JSON; dann gibt diese Funktion None zurueck und der Aufrufer legt wie bisher
+    eine CSV ab. Es geht also nie etwas verloren, es wird nur besser, sobald die neue
+    Fassung drin ist.
+    """
+    name = "AD-COPY %s %s" % (produkt, markt)
+    daten = json.dumps({"action": "sheet", "folderId": folder_id,
+                        "name": name}).encode("utf-8")
+    try:
+        req = urllib.request.Request(gdrive.endpoint(), data=daten,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            antwort = r.read().decode("utf-8", "replace")
+    except Exception as e:
+        print("Tabelle anlegen fehlgeschlagen (%s) -- es wird eine CSV abgelegt." % e)
+        return None
+    try:
+        erg = json.loads(antwort)
+    except ValueError:
+        print("Der Endpunkt kennt die Aktion 'sheet' noch nicht "
+              "(apps-script/Code.gs im Script-Editor aktualisieren) -- es wird eine CSV "
+              "abgelegt.")
+        return None
+    if not erg.get("id"):
+        print("Endpunkt antwortete ohne Datei-ID: %s" % antwort[:200])
+        return None
+    print("Leere Tabelle %s angelegt (%s)." % (name, erg["id"]))
+    return {"id": erg["id"], "name": erg.get("name", name)}
+
+
 def main():
     if len(sys.argv) != 5:
         raise SystemExit(__doc__)
@@ -256,6 +297,8 @@ def main():
     englisch = any(z[4].strip() or z[5].strip() or z[6].strip() for z in zeilen7)
 
     tab = finde_tabelle(folder_id, produkt, markt)
+    if not tab:
+        tab = lege_tabelle_an(folder_id, produkt, markt)
     if tab:
         erg = schreibe_tabelle(tab["id"], zeilen9)
         print(json.dumps({"weg": "tabelle", "ok": True, "name": tab["name"],

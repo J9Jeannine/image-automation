@@ -46,6 +46,29 @@ function doPost(e) {
   if (req.action === 'fill') {
     return json_({ sheet: fillFunnelSheet() });
   }
+  // Legt eine LEERE Google-Tabelle im Zielordner an (oder gibt die vorhandene
+  // zurueck). Gebraucht fuer das Ad-Copy-Dokument aus CLAUDE.md 2c.
+  //
+  // WARUM DAS HIER STEHEN MUSS: der Service-Account der Routine kann in Drive
+  // ueberhaupt keine Datei anlegen -- Drive antwortet mit 403 "Service Accounts
+  // do not have storage quota". Er kann eine BESTEHENDE Tabelle nur fuellen.
+  // Ohne diese Aktion endet agent/ad_copy_sheet.py mit Exit 3 und legt nur eine
+  // CSV ab; Jeannine musste die Tabelle dann von Hand in den Ordner legen.
+  // Belegt am 2026-12-14 an den Lieferordnern Polviora und Silmiora.
+  // Dieses Skript laeuft als Jeannine und hat ihr Kontingent, deshalb klappt es hier.
+  if (req.action === 'sheet') {
+    const ordner = DriveApp.getFolderById(req.folderId);
+    const da = ordner.getFilesByName(req.name);
+    if (da.hasNext()) {
+      const f = da.next();
+      return json_({ id: f.getId(), name: f.getName(), angelegt: false });
+    }
+    const ss = SpreadsheetApp.create(req.name);
+    const datei = DriveApp.getFileById(ss.getId());
+    ordner.addFile(datei);
+    DriveApp.getRootFolder().removeFile(datei);   // nicht doppelt in "Meine Ablage"
+    return json_({ id: ss.getId(), name: req.name, angelegt: true });
+  }
   const folder = DriveApp.getFolderById(req.folderId);
   const blob = UrlFetchApp.fetch(req.url).getBlob().setName(req.name);
   const file = folder.createFile(blob);
