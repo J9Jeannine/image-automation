@@ -1,7 +1,12 @@
 {
   "_comment": "AfterLib-UUID -> Meta-Ad-Library-ID. Siehe agent/afterlib.py. Jeannine traegt in J9 Spalte C beide Linkarten ein; die bestehende Bildroutine kennt nur Facebook-IDs, deshalb wird hier uebersetzt. Nie raten, nie ueberschreiben: eine UUID, die hier fehlt, meldet die Routine als afterlib_unresolved.",
   "ads": {
+    "019bbc7b-e216-71dc-8a22-9f0c16f53cc2": "971886361484512",
+    "019bbc9e-a7d3-7fec-bf09-dae40186ed37": "2626031191065472",
+    "019bbca5-e7e0-76e4-97fc-1acacf70d3aa": "1036243181951167",
     "019bbca8-2d58-79d6-98f0-3fb26ce75299": "2288235638380622",
+    "019bbca9-bbb7-78aa-a5c6-eea7b87eec3d": "1573913083944760",
+    "019bbcac-b875-7d40-84b8-55c8b31dd350": "2531102303953389",
     "019bbcc5-32ef-7014-af89-4d0c030dae68": "747710001556778",
     "019bbcd0-561e-7294-9e80-d6b2da6af6df": "1181107300742631",
     "019bbcd1-5a70-76eb-acc7-e673fd9ff8cb": "1927498007820759",
@@ -40,6 +45,7 @@
     "019bbce7-a88b-76e4-b913-33b06bc4775d": "2344296216000318",
     "019bbce7-a8fe-7595-a410-a6b62532324f": "1303103088172220",
     "019bbce7-abf9-7d70-ae38-7343efa52df5": "1406053107529681",
+    "019bbce7-ae30-77fb-bcbb-5a71dae5389d": "820551547470316",
     "019bbce7-e39b-7140-afe9-cf746f08bb19": "1555579275460640",
     "019bbce7-e39b-7d4c-b80b-1eba4dbeb7fb": "4328006747419485",
     "019bbce7-e39e-73a3-a335-d752ec993f4e": "1767888923930840",
@@ -140,7 +146,12 @@
     "01a246f8-e9ac-7add-b6ce-927e32880fd1": "1483980500524398"
   },
   "notizen": {
+    "019bbc7b-e216-71dc-8a22-9f0c16f53cc2": "aufgeloest ueber die AfterLib-REST-API",
+    "019bbc9e-a7d3-7fec-bf09-dae40186ed37": "aufgeloest ueber die AfterLib-REST-API",
+    "019bbca5-e7e0-76e4-97fc-1acacf70d3aa": "aufgeloest ueber die AfterLib-REST-API",
     "019bbca8-2d58-79d6-98f0-3fb26ce75299": "aufgeloest ueber die AfterLib-REST-API",
+    "019bbca9-bbb7-78aa-a5c6-eea7b87eec3d": "aufgeloest ueber die AfterLib-REST-API",
+    "019bbcac-b875-7d40-84b8-55c8b31dd350": "aufgeloest ueber die AfterLib-REST-API",
     "019bbcc5-32ef-7014-af89-4d0c030dae68": "aufgeloest ueber die AfterLib-REST-API",
     "019bbcd0-561e-7294-9e80-d6b2da6af6df": "aufgeloest ueber die AfterLib-REST-API",
     "019bbcd1-5a70-76eb-acc7-e673fd9ff8cb": "aufgeloest ueber die AfterLib-REST-API",
@@ -179,6 +190,7 @@
     "019bbce7-a88b-76e4-b913-33b06bc4775d": "aufgeloest ueber die AfterLib-REST-API",
     "019bbce7-a8fe-7595-a410-a6b62532324f": "aufgeloest ueber die AfterLib-REST-API",
     "019bbce7-abf9-7d70-ae38-7343efa52df5": "aufgeloest ueber die AfterLib-REST-API",
+    "019bbce7-ae30-77fb-bcbb-5a71dae5389d": "aufgeloest ueber die AfterLib-REST-API",
     "019bbce7-e39b-7140-afe9-cf746f08bb19": "aufgeloest ueber die AfterLib-REST-API",
     "019bbce7-e39b-7d4c-b80b-1eba4dbeb7fb": "aufgeloest ueber die AfterLib-REST-API",
     "019bbce7-e39e-73a3-a335-d752ec993f4e": "aufgeloest ueber die AfterLib-REST-API",
