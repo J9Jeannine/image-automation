@@ -46,6 +46,47 @@ function doPost(e) {
   if (req.action === 'fill') {
     return json_({ sheet: fillFunnelSheet() });
   }
+  // Macht aus einer bereits im Ordner liegenden CSV eine echte Google-Tabelle.
+  // Gebraucht wird das, weil der Service-Account der Routine in Drive KEINE Datei
+  // anlegen kann ("Service Accounts do not have storage quota") -- auch keine
+  // Tabelle. Dieses Skript laeuft in Jeannines Konto und hat das Kontingent.
+  // Aufruf: {"action":"csv2sheet","fileId":"<CSV>","folderId":"<Zielordner>",
+  //          "name":"AD-COPY <Produkt> <Markt>"}
+  // Liegt im Ordner schon eine Tabelle dieses Namens, wird sie gefuellt statt
+  // einer zweiten -- mehrfach aufrufbar, es entstehen keine Dubletten.
+  if (req.action === 'csv2sheet') {
+    const folder = DriveApp.getFolderById(req.folderId);
+    const rows = Utilities.parseCsv(
+      DriveApp.getFileById(req.fileId).getBlob().getDataAsString('UTF-8'));
+    if (!rows.length) { return json_({ error: 'CSV ist leer' }); }
+    const breite = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
+    const voll = rows.map(function (r) {
+      const z = r.slice();
+      while (z.length < breite) { z.push(''); }
+      return z;
+    });
+    let ss;
+    const da = folder.getFilesByName(req.name);
+    if (da.hasNext()) {
+      ss = SpreadsheetApp.open(da.next());
+    } else {
+      ss = SpreadsheetApp.create(req.name);
+      const datei = DriveApp.getFileById(ss.getId());
+      folder.addFile(datei);
+      DriveApp.getRootFolder().removeFile(datei);
+    }
+    const blatt = ss.getSheets()[0];
+    blatt.clear();
+    blatt.getRange(1, 1, voll.length, breite).setValues(voll);
+    SpreadsheetApp.flush();
+    return json_({
+      id: ss.getId(),
+      name: req.name,
+      zeilen: voll.length,
+      spalten: breite,
+      link: 'https://docs.google.com/spreadsheets/d/' + ss.getId() + '/edit'
+    });
+  }
   const folder = DriveApp.getFolderById(req.folderId);
   const blob = UrlFetchApp.fetch(req.url).getBlob().setName(req.name);
   const file = folder.createFile(blob);
