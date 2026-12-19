@@ -218,6 +218,39 @@ python3 scripts/check_completeness.py ads <quell_ordner_id> <liefer_ordner_id> <
 Für die Quellseite dasselbe mit `originale <ordner_id> <konkurrent> --soll <anzahl IDs>`.
 Vollständige Regel: `docs/workflow.md` Schritt 7.2.
 
+## 2f. Bildgleiche Quell-Ads = EINE gelieferte Ad — blockierend
+
+Vorgabe von Jeannine am 2026-12-19, nachdem sie den Lieferordner gesehen hat:
+*„hier sind ads doppelt, fix das und auch die ad copy, die Tabelle, von den
+Doppelungen."*
+
+Meta zeigt dieselbe Creative oft unter mehreren Ad-IDs. Der Dedup-Check in
+`docs/workflow.md` Schritt 4 Punkt 5 fängt das beim **Rendern** ab — aber nur dort.
+Am 2026-12-18 und 2026-12-17 ist deshalb jedes Mal genau einmal gerendert und das
+**Ergebnis zweimal hochgeladen** worden, unter zwei laufenden Nummern:
+
+| Lieferordner | Dateien | verschiedene Bilder | Dublette |
+|---|---|---|---|
+| `2026-12-18 - Protevia` | 15 | 13 | 3 = 4 (`c0ef4ac1c5e0`), 5 = 6 (`ba7b955834bf`) |
+| `2026-12-17 - Silmuvia` | 7 | 6 | 1 = 7 (`be9dd3c1cb1b`) |
+
+Deshalb gilt, in jedem Lauf:
+
+1. **Eine Dublette bekommt keine eigene Nummer.** Die laufende Nummer zählt über die
+   **verschiedenen** Quell-Bilder, nicht über die Ad-IDs. Eine Dublette überspringt
+   also keine Nummer, sie erzeugt gar keine — der Lieferordner ist lückenlos.
+2. **Eine Zeile in der Ad-Copy-Tabelle**, nicht zwei. Das ergibt sich von selbst, wenn
+   Punkt 1 stimmt, weil bildgleiche Ads auch dieselbe Quell-Copy haben.
+3. **`check_completeness.py ads`:** `soll` ist die Zahl der verschiedenen Bilder im
+   Originale-Ordner. Liegen dort Dubletten, meldet das Skript sonst eine Lücke, die
+   keine ist — das gehört dann mit der MD5-Begründung in den Bericht, nicht in eine
+   zusätzliche Datei.
+4. **Nachträglich korrigieren:** Dublette auf
+   `ALT-BITTE-LOESCHEN_<n>_<Produkt>_<Markt>_dublette_von_<m>` umbenennen (Löschrechte
+   hat die Routine in Drive nicht), die folgenden Nummern **aufsteigend** nachziehen —
+   sonst kollidieren die Namen — und die Tabelle mit `agent/ad_copy_sheet.py` neu
+   schreiben.
+
 ## 2d. EIN Produktfoto für alle Ads einer Zeile — blockierend
 
 Vorgabe von Jeannine am 2026-12-07, nachdem sie den Lieferordner gesehen hat.
@@ -336,8 +369,29 @@ Exit `0` = in die Tabelle geschrieben **und zurückgelesen**. Exit `3` = im Ordn
 keine Tabelle, deshalb wurde `AD-COPY_<Produkt>_<Markt>.csv` angelegt — die Daten sind
 vollständig da, aber es ist keine Tabelle; **das gehört so in den Bericht**. Grund: der
 Service-Account hat kein Drive-Kontingent und kann keine Datei anlegen, nur eine
-bestehende füllen. Einmal eine leere Tabelle `AD-COPY <Produkt> <Markt>` in den Ordner
-legen, und die Routine füllt sie ab dann allein. Exit `1` = Fehler, nichts geschrieben.
+bestehende füllen. Exit `1` = Fehler, nichts geschrieben.
+
+**Exit 3 ist aber kein Grund, es dabei zu belassen — seit dem 2026-12-19 legt die
+Haupt-Session die leere Tabelle selbst an.** Der Service-Account hat kein Kontingent,
+der **Drive-Konnektor** läuft dagegen in Jeannines Konto und darf es:
+
+```
+mcp__Google-Drive__create_file
+   title: "AD-COPY <Produkt> <Markt>"        (mit Leerzeichen, nicht mit Unterstrich)
+   parentId: <Lieferordner-ID>
+   contentMimeType: "application/vnd.google-apps.spreadsheet"
+```
+
+Danach `agent/ad_copy_sheet.py` erneut aufrufen — es findet die Tabelle über
+`finde_tabelle()` und liefert Exit 0. Die bereits geschriebene
+`AD-COPY_<Produkt>_<Markt>.csv` wird dann überflüssig und auf
+`ALT-BITTE-LOESCHEN_AD-COPY_<Produkt>_<Markt>.csv` umbenannt (löschen darf die Routine
+in Drive nicht). **Das ist ein Konnektor-Aufruf — nur die Haupt-Session, nie ein
+Unter-Agent (§0 Punkt 2).**
+
+Grund: Jeannine am 2026-12-19, *„tabelle der ad copy fehlt"*. Vier Lieferordner hatten
+an dem Tag nur die CSV. Exit 3 bleibt ein Befund für den Bericht, aber die Lieferung
+ist erst fertig, wenn die echte Tabelle im Ordner liegt.
 
 Die Tabelle ist die **einzige** zusätzliche Datei im Lieferordner; für alles andere gilt
 `docs/workflow.md` Schritt 8 Punkt 1 weiter, der LOCKED-STRING-Nachweis bleibt in

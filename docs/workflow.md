@@ -606,6 +606,28 @@ viele wie im Kommentar-Thread stehen, kein fester Wert):
    Ad-Bilder innerhalb derselben Zeile vergleichen. Sind zwei Ad-Links bildidentisch
    (kommt vor — Meta zeigt dieselbe Creative unter mehreren Ad-IDs), nur einmal
    generieren und das Ergebnis für beide verwenden, nicht doppelt rendern.
+
+   **Und sie bekommt auch nur EINE Lieferdatei.** Vorgabe von Jeannine am 2026-12-19:
+   *„hier sind ads doppelt, fix das und auch die ad copy, die Tabelle, von den
+   Doppelungen."* Bildgleiche Quell-Ads zaehlen zusammen als **eine** Ad: eine
+   laufende Nummer, eine Datei im Lieferordner, eine Zeile in der Ad-Copy-Tabelle.
+   Die Nummerierung laeuft ueber die **verschiedenen** Quell-Bilder, nicht ueber die
+   Ad-IDs — eine Dublette ueberspringt also keine Nummer, sie erzeugt gar keine.
+
+   Belegter Schaden ohne diesen Zusatz: am 2026-12-18 wurden fuer `Protevia` 15 Dateien
+   aus 13 verschiedenen Bildern geliefert (3 = 4 und 5 = 6 byteidentisch, MD5
+   `c0ef4ac1c5e0` bzw. `ba7b955834bf`), am 2026-12-17 fuer `Silmuvia` 7 Dateien aus 6
+   Bildern (1 = 7, MD5 `be9dd3c1cb1b`). Der Render war jedes Mal korrekt nur einmal
+   gelaufen — hochgeladen wurde das Ergebnis trotzdem zweimal, unter zwei Nummern.
+   Jeannine hat die Doppelungen im Lieferordner gesehen. Beides wurde am 2026-12-19
+   korrigiert: Dublette auf `ALT-BITTE-LOESCHEN_<n>_<Produkt>_<Markt>_dublette_von_<m>`
+   umbenannt, die folgenden Nummern lueckenlos nachgezogen, die Ad-Copy-Tabelle mit
+   `agent/ad_copy_sheet.py` neu geschrieben.
+
+   **Folge fuer Schritt 7.2:** `--soll` bzw. die Zahl der Quell-Ads ist die Zahl der
+   **verschiedenen** Bilder im Originale-Ordner, nicht die Zahl der Dateien. Liegen dort
+   Dubletten, meldet `check_completeness.py ads` sonst eine Luecke, die keine ist — das
+   gehoert dann mit der MD5-Begruendung in den Bericht.
 4. Ergebnis: pro Ad ein lokales Bild (per curl heruntergeladen) plus, falls erkennbar,
    Headline/Primary Text der Anzeige.
 
