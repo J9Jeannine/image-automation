@@ -302,6 +302,24 @@ selbst, statt stillschweigend zum Dauerzustand zu werden.
    erfasst — die ganze Historie, die Jeannine von Hand gemacht hat. Ausdrücklich nicht
    gewollt.
 
+   **Einzige Ausnahme: eine alte Zeile auf ausdrücklichen Zuruf.** Vorgabe von Jeannine
+   am 2026-12-19 zu J9 209 `clear glasses`: *„hier sind die Links für clearglasses, die
+   ins Sheet. Müssen, wenn du den nächsten Lauf machst, die Agenten müssen die
+   eintragen."* Eine J9-Zeile **unter** der Baseline 223 kommt nur dann auf die
+   Arbeitsliste, wenn ihre Nummer in
+   `config/automation.config.json` → `sheet.import_zusatz_j9_zeilen` steht
+   (`agent/gsheets.py` → `zuruf_zeilen()`, `grund: "zuruf"`). Die Baseline selbst bleibt
+   unverändert.
+
+   Ein Zuruf im Chat allein wirkt **nicht** — die Routine läuft unbeaufsichtigt und
+   liest nur das Repo. Die Zahl muss eingetragen **und gepusht** sein, und zwar auf den
+   Default-Branch (`CLAUDE.md` §4), sonst sieht der nächste Trigger sie nie. Dieselbe
+   Mechanik wie `scripts/set_ad_copy_mode.py` in `CLAUDE.md` §2c.
+
+   Einträge bleiben stehen, nachdem die Zeile importiert ist: `offen()` nimmt sie zwar
+   weiter mit, `import_originale.py` lädt aber nur, was im Ordner fehlt, und meldet
+   sonst „vollständig — nichts abgerufen". Es kostet also nichts, sie liegen zu lassen.
+
 2. **Zuordnung gegenprüfen:** pro Eintrag ein Agent `zeilen-matcher` mit J9-Zeile,
    Spalte A und B. Widerspricht er dem Eintrag aus Punkt 1, wird **nichts** zugeordnet
    und der Widerspruch gemeldet. Nie raten.

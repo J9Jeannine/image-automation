@@ -705,6 +705,39 @@ Prompt nur `FI` und `FRCA`, ist das ein veralteter Text: trotzdem alle Tabs aus
 Quellen prüfen. Ältere, am Trigger gespeicherte Prompt-Texte erwähnen `Winning Products`
 noch nicht — das ist kein Grund, den Tab zu überspringen. CLAUDE.md hat Vorrang.
 
+## 4e. Alte J9-Zeile auf Zuruf nachziehen — `import_zusatz_j9_zeilen`
+
+Vorgabe von Jeannine am 2026-12-19, zu J9-Zeile 209 `clear glasses`: *„hier sind die
+Links für clearglasses, die ins Sheet. Müssen, wenn du den nächsten Lauf machst, die
+Agenten müssen die eintragen."*
+
+Der Import holt normalerweise nur J9-Zeilen **über** der Baseline 223
+(`agent/gsheets.py` → `BASELINE`). Das bleibt so: eine Regel „Ad-Link-Spalte ist leer"
+hätte am 2026-12-07 **123 Zeilen mit rund 900 Ad-IDs** erfasst, und das hat Jeannine
+ausdrücklich abgelehnt. Eine **einzelne** alte Zeile auf Zuruf ist etwas anderes.
+
+| | |
+|---|---|
+| Config | `config/automation.config.json` → `sheet.import_zusatz_j9_zeilen` |
+| Code | `agent/gsheets.py` → `zuruf_zeilen()`, Eintrag erscheint mit `grund: "zuruf"` |
+| Ablauf | danach normal: `python3 scripts/import_originale.py --j9 <zeile>` |
+
+1. **Der Chat-Zuruf allein wirkt nicht.** Die Routine läuft unbeaufsichtigt und liest
+   nur das Repo. Die Zahl muss eingetragen **und auf den Default-Branch gepusht** sein
+   (§4), sonst sieht der nächste Trigger sie nie. Dieselbe Mechanik wie
+   `scripts/set_ad_copy_mode.py` in §2c.
+2. **Die Baseline wird nicht gesenkt.** Nie `BASELINE` ändern, um eine Zeile
+   mitzunehmen — das zieht die ganze Historie nach. Immer die einzelne Nummer eintragen.
+3. **Einträge bleiben stehen.** Ist die Zeile importiert, nimmt `offen()` sie weiter mit,
+   aber `import_originale.py` lädt nur Fehlendes und meldet „vollständig — nichts
+   abgerufen". Aufräumen ist also nicht nötig.
+4. **Eindeutigkeit gilt weiter.** Passt die Zeile zu keiner oder zu mehreren
+   Funnel-Zeilen, wird nichts zugeordnet und sie erscheint in `uebersprungen` — der
+   Zuruf hebelt den `zeilen-matcher` nicht aus.
+
+**Beleg, am 2026-12-19 so ausgeführt:** J9 209 `clear glasses`, 6 Ad-IDs, eindeutig
+Funnel `FI!185` (Spalte G noch leer, Ordner heißt deshalb nur `clear glasses`).
+
 ## 4c. Opt-in Comp-Ads-Ordner auch für `Winning Products` Spalte D
 
 Vorgabe von Jeannine am 2026-12-09, ihr Wortlaut: *„ich will bitte dass der agent der die

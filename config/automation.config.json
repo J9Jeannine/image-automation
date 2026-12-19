@@ -106,6 +106,8 @@
       "textlose_ads": "Zeigt eine Quell-Ad weder Text noch Produkt (reine Illustration, Foto, MRT, Selfie), gibt es nichts zu uebersetzen: die Datei unveraendert uebernehmen und NICHT neu rendern. Ein Neurender erzeugt ein anderes Motiv und waere eine Variante statt einer Uebersetzung -- unzulaessig und verbrannte Credits. Im Bericht als 'unveraendert uebernommen' ausweisen.",
       "ablauf": "Vollstaendiger Ablauf: docs/workflow.md Anhang A."
     },
+    "import_zusatz_j9_zeilen": [209],
+    "import_zusatz_j9_zeilen_regel": "J9-Zeilen UNTER der Baseline 223, die Jeannine ausdruecklich nachgezogen haben will. Vorgabe vom 2026-12-19 zu J9 209 clear glasses. Die Baseline bleibt wie sie ist -- Ad-Link-Spalte-ist-leer waeren 123 Zeilen mit rund 900 Ad-IDs, das hat Jeannine am 2026-12-07 abgelehnt. Eine einzelne alte Zeile auf Zuruf steht hier namentlich drin und gilt damit in jeder Trigger-Session. agent/gsheets.py -> zuruf_zeilen(). Eintraege bleiben stehen; import_originale.py laedt nur, was fehlt.",
     "import_tabs": [
       "FI",
       "ZA"

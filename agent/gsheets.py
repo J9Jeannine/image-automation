@@ -41,6 +41,26 @@ def tabs():
     return _cfg()["tabs"]
 
 
+def zuruf_zeilen():
+    """J9-Zeilen UNTER der Baseline, die Jeannine ausdruecklich nachgezogen haben will.
+
+    Vorgabe von Jeannine am 2026-12-19, zu J9 209 "clear glasses": *"hier sind die
+    Links fuer clearglasses, die ins Sheet. Muessen, wenn du den naechsten Lauf
+    machst, die Agenten muessen die eintragen."*
+
+    Die BASELINE bleibt, wie sie ist -- "Ad-Link-Spalte ist leer" waeren 123 Zeilen
+    mit rund 900 Ad-IDs, und genau das hat Jeannine am 2026-12-07 abgelehnt. Eine
+    einzelne alte Zeile auf Zuruf ist etwas anderes: sie steht hier namentlich drin,
+    wird mit dem Branch ausgecheckt und gilt damit in jeder Trigger-Session. Dasselbe
+    Muster wie der Opt-in in CLAUDE.md 4c.
+
+    Eine Zeile bleibt hier stehen, nachdem sie importiert ist. Sie kostet dann nichts
+    mehr: `offen()` nimmt sie zwar mit, aber `import_originale.py` laedt nur, was im
+    Ordner fehlt, und meldet sonst "vollstaendig -- nichts abgerufen".
+    """
+    return {int(x) for x in (_cfg().get("import_zusatz_j9_zeilen") or [])}
+
+
 def import_tabs():
     """Die Tabs, in die der Import schreiben darf -- NICHT alle aus sheet.tabs.
 
@@ -293,9 +313,10 @@ def offen(originale_id=None):
             bilder = [x for x in gdrive.listing(vorhanden["id"])
                       if x.get("mimeType", "").startswith("image/")]
         neu = z["row"] > BASELINE
+        zuruf = z["row"] in zuruf_zeilen()
         unvollstaendig = (bool(vorhanden)
                           and len(bilder) < len(z["ad_ids"]) + len(z["afterlib_unresolved"]))
-        if not (neu or unvollstaendig):
+        if not (neu or zuruf or unvollstaendig):
             continue
         out.append({
             "j9_row": z["row"], "competitor": z["competitor"],
@@ -311,7 +332,7 @@ def offen(originale_id=None):
             "bilder_vorhanden": len(bilder),
             "ad_links_column": f["ad_links_column"],
             "ad_links_filled": f["ad_links_filled"],
-            "grund": "neu" if neu else "unvollstaendig",
+            "grund": "neu" if neu else ("zuruf" if zuruf else "unvollstaendig"),
         })
     return out
 
