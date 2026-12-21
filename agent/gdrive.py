@@ -137,7 +137,53 @@ def upload(folder_id, name, url):
     if "ERROR" in sheet or "Exception" in sheet:
         # Nicht toedlich, aber es muss im Bericht stehen -- siehe docs/sheet-writeback-SOP.md.
         antwort["sheet_fehler"] = sheet[:300]
+    bild_oder_kaputt(antwort["id"], name)
     return antwort
+
+
+# Magic Bytes der Formate, die als Quell-Ad oder Render im Drive landen duerfen.
+BILD_MAGIC = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"RIFF", b"BM")
+BILD_ENDUNGEN = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp")
+
+
+def bild_oder_kaputt(file_id, name):
+    """Nach dem Upload pruefen, ob in Drive wirklich ein BILD liegt.
+
+    Der Endpunkt holt die URL selbst und legt die Datei auch dann an, wenn er
+    statt des Bildes eine Fehler-, Redirect- oder Challenge-Seite bekommen hat.
+    Die Antwort enthaelt trotzdem eine "id", und der Lauf haelt das Bild fuer da.
+
+    Belegt am 2026-12-21 im Ordner "warm creme - Lampivia": dort lagen
+    "5_warm creme_comp.jpg" und "6_warm creme_comp.jpg" als 12526 Byte ASCII --
+    der Inhalt von https://www.google.com/robots.txt (PLATZHALTER_URL). Beide
+    sind monatelang unbemerkt mitgelaufen; erst der copy-zuordnungs-pruefer ist
+    darueber gestolpert und konnte zwei Ads nicht pruefen.
+
+    Ist es kein Bild, wird die Datei umbenannt (sie bleibt sichtbar, nichts wird
+    still geloescht) und der Aufrufer bekommt einen Fehlschlag, der nach
+    scripts/import_originale.py in "fehlgeschlagen" landet und damit in den
+    Bericht.
+    """
+    if not name.lower().endswith(BILD_ENDUNGEN):
+        return
+    req = urllib.request.Request(
+        "https://www.googleapis.com/drive/v3/files/%s?alt=media&supportsAllDrives=true"
+        % file_id, headers={"Authorization": "Bearer " + tok(), "Range": "bytes=0-15"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            kopf = r.read(16)
+    except Exception as e:                      # Pruefung selbst gescheitert
+        return                                  # -> nicht faelschlich als kaputt melden
+    if any(kopf.startswith(m) for m in BILD_MAGIC):
+        return
+    try:
+        rename(file_id, "KAPUTT-KEIN-BILD-BITTE-LOESCHEN_" + name)
+    except Exception:
+        pass
+    raise SystemExit(
+        "Upload hat kein Bild erzeugt: %r beginnt mit %r. Der Endpunkt hat statt "
+        "des Bildes eine Text-/Fehlerseite gespeichert. Datei umbenannt, Ad erneut "
+        "holen." % (name, kopf[:16]))
 
 
 def rename(file_id, new_name):
