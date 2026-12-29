@@ -164,6 +164,30 @@ Vollständigkeitsprüfung (Schritt 7.2), bevor es dafür Skripte gab.
       --ids "https://www.facebook.com/ads/library/?id=123, 456"
   ```
 
+### Spalte E in J9: nachgereichte Ad-Links, bis 2026-12-29 unsichtbar
+
+**Spalte E des J9 Success Sheets hat keine Überschrift** — die Kopfzeile endet bei
+`D = "In sheet"`. Trotzdem stehen dort Ad-Library-Links: Jeannine trägt sie nach, wenn
+ihr später weitere Ads desselben Konkurrenten auffallen.
+
+`agent/gsheets.py` → `j9_new()` hat bis zum 2026-12-29 `A1:D1000` gelesen. Spalte E
+existierte für die Routine damit **nicht**. Belegt an diesem Tag:
+
+| J9-Zeile | Konkurrent | in C | zusätzlich in E |
+|---|---|---|---|
+| 249 | glareglasses | 15 Ads | **1** |
+| 250 | nicora | 11 Ads | **4** |
+
+Alle fünf fielen lautlos durch: `offen()` meldete beide Zeilen als vollständig, weil der
+Originale-Ordner zu den IDs aus Spalte C passte. Jeannine dazu: *„habe doch gesagt sind
+mehr ads da."* Dieselbe Sorte Fehler wie bei Silmiora am 2026-12-15 — eine Zeile, die
+weder IDs noch Unaufgelöstes meldet, fällt niemandem auf.
+
+**Behoben:** `j9_new()` liest `A1:E1000` und hängt die Links aus E **hinten an** die aus
+C an. Angehängt, nicht eingemischt — so behalten die schon abgelegten Bilder `1..N` ihre
+Nummern und der Nachtrag bekommt die Nummern danach (dieselbe Regel wie bei
+`import_originale.py --ids`).
+
 ### Unaufgelöste AfterLib-UUIDs: die REST-API löst sie auf — in jedem Lauf
 
 **Seit Dezember 2026 stehen in J9 Spalte C ausschließlich AfterLib-Links** — gemessen am

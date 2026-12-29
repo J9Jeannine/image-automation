@@ -89,13 +89,22 @@ def values(tok, sheet, rng):
 
 def j9_new(baseline=BASELINE):
     tok, _ = gauth.get_token(RO)
-    rows = values(tok, J9, a1("Blad1", "A1:D1000"))
+    rows = values(tok, J9, a1("Blad1", "A1:E1000"))
     out = []
     for i, row in enumerate(rows, start=1):
         if i <= int(baseline):
             continue
-        row = row + [""] * (4 - len(row))
-        name, urls, links, insheet = row[:4]
+        row = row + [""] * (5 - len(row))
+        name, urls, links, insheet, nachtrag = row[:5]
+        # Spalte E hat KEINE Ueberschrift und wurde bis zum 2026-12-29 nirgends
+        # gelesen. Jeannine traegt dort nachgereichte Ad-Links ein ("habe doch
+        # gesagt sind mehr ads da"). Belegt an J9 249 (glareglasses, 1 Link) und
+        # J9 250 (nicora, 4 Links) -- alle fuenf waren fuer die Routine unsichtbar,
+        # und "offen" meldete die Zeilen als vollstaendig. Dieselbe lautlose Luecke
+        # wie bei Silmiora am 2026-12-15.
+        # ANGEHAENGT, nicht eingemischt: so behalten die schon abgelegten Bilder
+        # 1..N ihre Nummern, und der Nachtrag bekommt die Nummern danach.
+        links = "\n".join(x for x in [links or "", nachtrag or ""] if x.strip())
         # Spalte C enthaelt zwei Linkarten: Facebook-Ad-Library (?id=<ziffern>)
         # und seit Dezember 2026 auch AfterLib (app.afterlib.com/ads/<uuid>).
         # Beide sind richtig. afterlib.ad_ids() loest die AfterLib-Links ueber
