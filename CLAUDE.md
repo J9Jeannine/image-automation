@@ -281,6 +281,58 @@ Bericht steht.
 auch nicht selbst geprüft — der Lauf meldet das als ersten Punkt und hört auf. Registriert
 wird er wie die anderen über das Setup-Skript der Umgebung `J9 Images`.
 
+## 2f. Lieferordner-Endkontrolle — Tabelle, Copy, Dubletten (blockierend)
+
+Vorgabe von Jeannine am 2026-12-30, ihr Wortlaut: *„es get nichst nur us löschen es wir d
+bei jedem proudct nicht alles fetig gemacjt"* — es geht nicht ums Löschen, sondern darum,
+dass **bei jedem Produkt etwas unfertig bleibt**.
+
+**Belegt an diesem Tag, in vier verschiedenen ZA-Ordnern gleichzeitig:**
+
+| Produkt | Was fehlte | Warum es durchgerutscht ist |
+|---|---|---|
+| Prostora | AD 1, 2 und 6 waren **byteweise dieselbe Datei** (MD5 `2ea57e83…`) | kein Schritt vergleicht die gelieferten Bilder untereinander |
+| Senselle (Hauptordner) | AD 9 und AD 10 hatten **leere Copy-Zeilen** | `ad_copy_sheet.py` meldet Exit 0, sobald es geschrieben hat — eine leere Zelle ist kein Fehler für das Skript |
+| Nerviora, Venoria, Optivelle, Senselle Set 3+4 | Ad-Copy lag **nur als CSV**, nicht als Tabelle | `ad_copy_sheet.py` Exit 3 steht zwar im Bericht, wurde aber nie nachgezogen |
+
+Alle drei Fehler haben dasselbe Muster: **jeder Schritt meldete, was er geschafft hat, und
+keiner, was danach im Ordner tatsächlich liegt.** §2b zählt nur Bilder gegen Quellbilder;
+die Tabelle und ihre Zellen prüft es nicht.
+
+Deshalb vor dem Abschlussbericht, pro Lieferordner **und jedem seiner Set-Unterordner**:
+
+```bash
+python3 scripts/check_lieferordner.py <liefer_ordner_id>
+python3 scripts/check_lieferordner.py --markt ZA     # alle Ordner eines Markts
+```
+
+Das Skript prüft drei Dinge und nennt bei Exit 1 jeden Befund einzeln:
+
+1. **Die Ad-Copy liegt als Google-Tabelle vor**, nicht als CSV und nicht gar nicht.
+2. **Jede Ad-Nummer im Ordner hat eine Copy-Zeile mit nicht leerem Primary Text.**
+   Eine Ad ohne Zeile und eine Zeile ohne Text sind beides Befunde.
+3. **Keine zwei Ad-Nummern zeigen dieselbe Datei** (MD5 über alle Bilder des Ordners).
+
+Dazu meldet es ein fehlendes Produktfoto.
+
+**Exit 1 = der Ordner ist nicht fertig.** „Fertig" darf im Bericht nur stehen, wenn dieses
+Skript für jeden Lieferordner des Laufs mit Exit 0 durchgelaufen ist — zusätzlich zu §2b.
+
+**Die fehlende Tabelle kann die Routine seit dem 2026-12-30 selbst anlegen.** Der
+Service-Account hat kein Drive-Kontingent, aber der **Google-Drive-Konnektor** läuft in
+Jeannines Konto und darf es: `create_file` mit
+`contentMimeType: application/vnd.google-apps.spreadsheet`, Titel
+`AD-COPY <Produkt> <Markt>`, `parentId` = Lieferordner. Danach füllt `ad_copy_sheet.py`
+sie und liefert Exit 0 statt Exit 3. Das macht die **Haupt-Session selbst** — ein
+Unter-Agent hat für den Konnektor keine Freigabe (§0 Punkt 2).
+
+**Löschen kann die Routine nicht.** Weder der Service-Account noch der Konnektor dürfen in
+Drive etwas in den Papierkorb legen (gemessen am 2026-12-30: `canTrash: false` bzw.
+`OAuth scopes do not allow`). Dubletten und überholte CSVs werden deshalb **nicht**
+gelöscht, sondern in den Ordner `_DUBLETTEN - bitte loeschen` unter dem Markt-Ordner
+verschoben und umbenannt. Das steht als eigener Punkt in den Abschlussbericht, damit
+Jeannine den Ordner einmal selbst leert.
+
 ## 2c. Ad-Copy-Dokument im Lieferordner (Pflicht)
 
 Vorgabe von Jeannine am 2026-12-07. Läuft **nach** den Bildern, erzeugt kein Bild und

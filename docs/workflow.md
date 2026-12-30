@@ -1161,6 +1161,57 @@ Weckuhren.
    mit Befund und Versuchszahl. **Ohne diesen Block darf „fertig" nicht im Bericht
    stehen** — auch dann nicht, wenn alle Bilder hochgeladen sind.
 
+## Schritt 7.6 — Endkontrolle des Lieferordners (BLOCKING)
+
+Läuft als **letzter** Schritt vor Schritt 8, nach 7.2–7.5. Erzeugt kein Bild und
+verbraucht keine Higgsfield-Credits.
+
+```bash
+python3 scripts/check_lieferordner.py <liefer_ordner_id>        # und jeden Set-Unterordner
+python3 scripts/check_lieferordner.py --markt ZA                # alles eines Markts
+```
+
+Geprüft wird, was 7.2 nicht sieht — 7.2 zählt Bilder gegen Quellbilder, aber niemand hat
+bisher nachgesehen, was danach im Ordner **tatsächlich** liegt:
+
+| Prüfung | Befund, wenn verletzt |
+|---|---|
+| Ad-Copy liegt als **Google-Tabelle** vor | `Ad-Copy liegt nur als CSV` bzw. `Keine Ad-Copy im Ordner` |
+| Jede Ad-Nummer hat eine Zeile mit **nicht leerem** Primary Text | `Ad-Copy fehlt fuer AD …` bzw. `Zeile … hat keinen Primary Text` |
+| Keine zwei Ad-Nummern auf **derselben Datei** (MD5) | `Bild-Dublette: AD …, … sind dieselbe Datei` |
+| Produktfoto im Ordner | `Kein Produktfoto im Ordner` |
+
+**Exit 0 = fertig. Exit 1 = der Ordner ist nicht fertig**, jeder Befund wird einzeln
+genannt. „Fertig" darf im Bericht nur stehen, wenn 7.2 **und** 7.6 für jeden Lieferordner
+des Laufs mit Exit 0 durchgelaufen sind.
+
+### Was die Routine dagegen selbst tun kann
+
+**Fehlende Tabelle:** anlegen. Der Service-Account hat kein Drive-Kontingent, der
+**Google-Drive-Konnektor** aber läuft in Jeannines Konto:
+`create_file` mit `contentMimeType: application/vnd.google-apps.spreadsheet`, Titel
+`AD-COPY <Produkt> <Markt>`, `parentId` = Lieferordner. Danach `agent/ad_copy_sheet.py`
+noch einmal laufen lassen — es liefert dann Exit 0 statt Exit 3. Das macht die
+**Haupt-Session selbst**, nie ein Unter-Agent (CLAUDE.md §0 Punkt 2).
+
+**Fehlende Copy-Zeile:** die Copy der Quell-Ad übersetzen (Schritt 7.3). Gibt es zu einem
+gelieferten Bild **keine** Quell-Copy — weil es eine Zusatz-Ad ohne eigene Quelle ist —
+wird keine erfunden, sondern die bereits lokalisierte Copy derselben Zeile übernommen, die
+inhaltlich zum Motiv passt (Angebotsmotiv → Angebots-Copy, reiner Produktshot →
+Produkt-Copy). Welche das war, kommt in den Abschlussbericht.
+
+**Bild-Dublette und überholte CSV:** **nicht löschen** — die Routine darf das nicht
+(gemessen am 2026-12-30: Service-Account `canTrash: false`, Konnektor
+`OAuth scopes do not allow`). Stattdessen mit `files.update` nach
+`_DUBLETTEN - bitte loeschen` unter dem Markt-Ordner verschieben und umbenennen
+(`DUBLETTE_von_<n>_…`, `ALT_AD-COPY_…`), danach die verbleibenden Bilder lückenlos
+durchnummerieren und die Ad-Copy auf die **neue** Nummerierung ziehen. Die Zuordnung
+alt→neu wird per MD5 belegt, nicht aus der Reihenfolge geraten. Der Ordner
+`_DUBLETTEN - bitte loeschen` kommt als eigener Punkt in den Abschlussbericht, damit
+Jeannine ihn einmal selbst leert.
+
+Vollständige Regel: CLAUDE.md §2f.
+
 ## Schritt 8 — Ablage & Abschluss
 
 1. Alle Bild-Outputs liegen bereits als **echte Dateien** im Tages-/Produkt-/Set-Ordner
