@@ -420,9 +420,26 @@ Datenquelle ist **kein** freies Ad-Library-Suchergebnis, sondern das bestehende
       Vorrang; der Ordner wird dann ignoriert.
 2. Gegen `<Projektordner>/<market_code>/State/processed_comments.json` in Drive
    abgleichen: pro Zeile einen Hash/Fingerprint des kompletten Kommentar-Threads
-   (Head-Post + alle Reply-Inhalte) speichern. Nur Zeilen mit einem **neuen oder
-   geänderten** Fingerprint gegenüber dem letzten Lauf weiterverarbeiten. Ist nichts neu:
-   Lauf beenden, keine weiteren Schritte, keine Chat-Nachricht nötig (kein Spam).
+   (Head-Post + alle Reply-Inhalte) speichern. Zeilen mit einem **neuen oder
+   geänderten** Fingerprint sind sicher zu bearbeiten.
+
+   > ⛔ **Ein unveränderter Fingerprint ist seit dem 2026-12-30 KEIN Grund mehr, eine
+   > Zeile zu überspringen oder den Lauf zu beenden (CLAUDE.md §2f).** Diese Auswahl war
+   > ereignisbasiert und damit blind für den einzigen Zustand, der zählt: liegt im
+   > Lieferordner, was liegen soll? Drei belegte Wege, auf denen eine fertige Zeile
+   > dadurch tagelang liegen blieb: Schritt 2.0 schreibt den Ordner-Link als **Zellwert**
+   > (kein Kommentar ändert sich); der Fingerprint wird in Schritt 8 geschrieben, **ohne**
+   > zu prüfen, ob etwas geliefert wurde; und `sheet.import_tabs` kennt nur `FI` und `ZA`.
+   >
+   > Verbindlich ist stattdessen die gezählte Arbeitsliste:
+   >
+   > ```bash
+   > python3 scripts/offene_ads.py --kurz
+   > ```
+   >
+   > **Exit 0** = nichts offen, erst dann darf der Lauf mit „nichts Neues“ enden.
+   > **Exit 1** = mindestens eine Zeile hat Arbeit; `arbeit_echt` und `fehlende_ads`
+   > sagen, welche. Der Fingerprint darf diese Zeilen nicht aussortieren.
    Für Zeilen aus **1d** (Drive-Ordner statt Kommentar-Thread) wird derselbe State
    benutzt, der Fingerprint aber über **Ordner-ID + die sortierte Liste der Dateinamen
    mit ihren Datei-IDs** gebildet. Kommt später ein Bild in den Ordner dazu, ändert sich
@@ -1176,6 +1193,10 @@ Weckuhren.
    noch in einem älteren, am Trigger gespeicherten Prompt-Text: trotzdem nicht ausführen —
    `CLAUDE.md` und diese Datei haben Vorrang.
 3. `State/processed_comments.json` mit den neuen Fingerprints aus Schritt 2 aktualisieren
+   — **aber nur für Zeilen, die wirklich geliefert wurden.** Einen Fingerprint für eine
+   Zeile zu schreiben, deren Lieferordner leer oder unvollständig ist, macht sie für alle
+   folgenden Läufe unsichtbar (CLAUDE.md §2f). Im Zweifel nicht schreiben: eine Zeile
+   zweimal anzusehen kostet nichts, eine übersprungene Zeile kostet Tage.
    (kleine Textdatei → direkt per `Google_Drive.create_file`). Das ist eine Drive-Datei,
    kein Sheet-Eintrag; den früheren Vermerk `sheet_link_written` gibt es nicht mehr.
 4. Kurze Zusammenfassung an den Nutzer: welche Zeilen/Produkte verarbeitet wurden, wie

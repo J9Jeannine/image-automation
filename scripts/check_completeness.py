@@ -31,6 +31,9 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agent"))
 import gdrive
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_ad_copy
+
 
 def nummern(dateien, muster):
     """Fuehrende Nummern der Dateien, die zum Muster passen."""
@@ -87,10 +90,34 @@ def ads(quell_id, liefer_id, produkt, markt):
     rc = bericht("Uebersetzte Ads (%s %s)" % (produkt, markt), da, soll)
     produktbild = [f for f in geliefert if "produktbild" in f["name"].lower()]
     print("  Produktbild im Lieferordner: %s" % ("ja" if produktbild else "NEIN -- fehlt"))
-    copydoc = [f for f in geliefert if f["name"].upper().startswith("AD-COPY")]
-    print("  Ad-Copy-Dokument: %s" % ("ja (%s)" % copydoc[0]["name"] if copydoc
-                                      else "NEIN -- fehlt (docs/workflow.md 7.3)"))
-    if not produktbild or not copydoc:
+    # Ad-Copy: NICHT nur "liegt eine Datei da", sondern "deckt sie jede Ad ab".
+    # Die alte Pruefung war ein reiner Existenztest -- deshalb ist
+    # `AD-COPY Airvanta ZA` mit 8 Zeilen fuer 14 Ads am 2026-12-27 als
+    # vollstaendig durchgegangen, und Senselle mit 6 Zeilen fuer 16 Ads am
+    # 2026-12-28. Gefunden hat es beide Male Jeannine, nicht die Routine.
+    copy_erg, copy_rc = check_ad_copy.pruefe(liefer_id, produkt, markt)
+    q = copy_erg.get("quelle") or {}
+    if copy_rc == 2:
+        print("  Ad-Copy-Dokument: NEIN -- fehlt (docs/workflow.md 7.3)")
+    else:
+        print("  Ad-Copy-Dokument: ja (%s, %s)"
+              % (q.get("name"), q.get("art")))
+        print("  Ad-Copy deckt ab: %s"
+              % ("alle %d Ads" % len(copy_erg.get("abgedeckte_ads") or [])
+                 if copy_rc == 0 else "NICHT vollstaendig"))
+        if copy_erg.get("fehlende_ads"):
+            print("    OHNE COPY: %s"
+                  % ", ".join(str(n) for n in copy_erg["fehlende_ads"]))
+        if copy_erg.get("doppelt_abgedeckt"):
+            print("    DOPPELT: %s"
+                  % ", ".join(str(d["nummer"])
+                              for d in copy_erg["doppelt_abgedeckt"]))
+        if copy_erg.get("leere_zellen"):
+            print("    LEERE ZELLEN in Zeile(n): %s"
+                  % ", ".join(str(l["zeile"]) for l in copy_erg["leere_zellen"]))
+        if q.get("art") == "csv":
+            print("    Hinweis: CSV statt Google-Tabelle -- im Bericht nennen.")
+    if not produktbild or copy_rc != 0:
         rc = 1
     return rc
 

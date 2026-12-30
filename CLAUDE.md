@@ -72,9 +72,11 @@ niemand korrigiert sie. Vier Weckuhren sind kein Ablauf.
 
 | | |
 |---|---|
-| **zuerst** | `docs/workflow.md` **Schritt 2.0** — **ein Kommando: `python3 scripts/import_originale.py`** (seit 2026-12-09). Es holt die Arbeitsliste, ruft die **neuen** Links aus dem J9 Success Sheet gedrosselt ab, dedupliziert per MD5, legt den Originale-Ordner an **oder benennt ihn um**, lädt nur Fehlendes hoch, schreibt `QUELL-COPY_*.json`, zählt nach und füllt die Ad-Link-Spalte. Exit 0 = vollständig, Exit 1 = Lücke (Nummern im Bericht), Exit 2 = nichts offen. Den `zeilen-matcher` zum Gegenprüfen startet weiter der Lauf. **Das ist der Schritt, der neue Produkte überhaupt erst sichtbar macht.** Ohne ihn findet der Lauf nur, was im Funnel Sheet schon als Kommentar steht. |
+| **ganz zuerst** | `python3 scripts/offene_ads.py` (§2f). Es sagt, welche Zeilen wirklich Arbeit haben — unabhängig davon, ob sich ein Kommentar geändert hat. **Exit 1 heißt: es ist etwas offen, „nichts Neues“ wäre eine Falschaussage.** |
+| **dann** | `docs/workflow.md` **Schritt 2.0** — **ein Kommando: `python3 scripts/import_originale.py`** (seit 2026-12-09). Es holt die Arbeitsliste, ruft die **neuen** Links aus dem J9 Success Sheet gedrosselt ab, dedupliziert per MD5, legt den Originale-Ordner an **oder benennt ihn um**, lädt nur Fehlendes hoch, schreibt `QUELL-COPY_*.json`, zählt nach und füllt die Ad-Link-Spalte. Exit 0 = vollständig, Exit 1 = Lücke (Nummern im Bericht), Exit 2 = nichts offen. Den `zeilen-matcher` zum Gegenprüfen startet weiter der Lauf. **Das ist der Schritt, der neue Produkte überhaupt erst sichtbar macht.** Ohne ihn findet der Lauf nur, was im Funnel Sheet schon als Kommentar steht. |
 | **dann** | `docs/workflow.md` **Schritt 4a** — Originale-Ordner und `QUELL-COPY_*.json` einer Zeile prüfen und, wenn unvollständig, **in diesem Lauf** nachholen |
 | **nachher** | `docs/workflow.md` **Schritt 7.5** — pro Bild ein `bild-pruefer`, abgelehnte im selben Lauf nachrendern (max. 3 Versuche), Rest in `flagged_for_regeneration.json` |
+| **zum Schluss** | `python3 scripts/check_completeness.py ads …` (§2b). Es prüft seit dem 2026-12-30 auch, ob die Ad-Copy **jede** gelieferte Ad abdeckt (§2g). Exit 1 = nicht „fertig“ melden. |
 
 Eine Zeile, deren Links Schritt 2.0 gerade eingetragen hat, wird **im selben Lauf**
 übersetzt und gerendert — nicht erst am nächsten Morgen.
@@ -86,7 +88,7 @@ was der Renderer erwartet hat.
 **Die Trigger `BILD-PRUEFER` (07:07) und `KORREKTUR` (07:49) bleiben als Netz darunter**,
 aber sie sind nicht mehr die einzige Stelle, an der geprüft und korrigiert wird. „Fertig"
 darf im Bericht nur stehen, wenn Schritt 4a **und** Schritt 7.5 in **diesem** Lauf
-gelaufen sind.
+gelaufen sind **und** `scripts/check_completeness.py ads` mit Exit 0 geantwortet hat.
 
 ## 1. Sprache der Bilder — HARTE REGEL, blockierend
 
@@ -280,6 +282,115 @@ Bericht steht.
 (`Agent type 'copy-zuordnungs-pruefer' not found`), wird er nicht nachgebaut und es wird
 auch nicht selbst geprüft — der Lauf meldet das als ersten Punkt und hört auf. Registriert
 wird er wie die anderen über das Setup-Skript der Umgebung `J9 Images`.
+
+## 2f. Arbeit findet man durch Zählen, nicht durch Kommentare-Lesen (blockierend)
+
+Vorgabe von Jeannine am 2026-12-30: *„warum auch teilweise die Routine nicht einfach
+greift und die Bilder erstellt, weil teilweise die Ads nicht erstellt werden für mehrere
+Tage, obwohl ja alles da drin ist"*.
+
+**Die Ursache stand in `docs/workflow.md` Schritt 2 Punkt 2:** eine Zeile wurde nur
+bearbeitet, wenn ihr *Kommentar-Fingerprint* neu oder geändert war — „Ist nichts neu:
+Lauf beenden". Diese Auswahl ist **ereignisbasiert** und damit blind für den einzigen
+Zustand, auf den es ankommt: *liegt im Lieferordner, was liegen soll?*
+
+Drei Wege, auf denen eine fertig vorbereitete Zeile dadurch liegen bleibt — alle belegt:
+
+1. **Schritt 2.0 schreibt den Ordner-Link als Zellwert**, nicht als Kommentar. Es ändert
+   sich also gar kein Kommentar-Fingerprint, und die Zeile wird nie als „neu" erkannt.
+2. **Der Fingerprint wird in Schritt 8 geschrieben, ohne zu prüfen, ob etwas geliefert
+   wurde.** Bricht ein Lauf danach ab (Credits leer, Absturz), gilt die Zeile für immer
+   als gesehen.
+3. **`sheet.import_tabs` ist `["FI","ZA"]`** — FRCA- und NLBE-Zeilen tauchen in keiner
+   Arbeitsliste auf.
+
+**Deshalb, als ERSTER Schritt jedes Laufs, vor Schritt 2:**
+
+```bash
+python3 scripts/offene_ads.py            # alle Märkte
+python3 scripts/offene_ads.py --markt ZA --kurz
+```
+
+Das Skript liest **keinen** State und **keine** Kommentare. Es vergleicht pro Zeile
+Originale-Ordner gegen Lieferordner gegen Ad-Copy und nennt, was fehlt.
+
+- **Exit 0** = nichts offen. Nur dann darf ein Lauf „nichts Neues" melden und enden.
+- **Exit 1** = es gibt Arbeit. Die Felder `arbeit_echt` und `fehlende_ads` sagen, welche.
+  **„Nichts Neues" ist dann eine Falschaussage** — auch wenn `processed_comments.json`
+  das Gegenteil behauptet.
+
+`processed_comments.json` bleibt als Zusatzsignal erlaubt (es findet geänderte
+Kommentare schneller), ist aber **nie mehr** der Grund, einen Lauf zu beenden.
+
+## 2g. Ad-Copy muss JEDE gelieferte Ad abdecken (blockierend)
+
+Vorgabe von Jeannine am 2026-12-30: *„Teilweise passiert es, dass die Add-Copies nicht
+für alles geschrieben werden … teilweise fehlen manche Add-Copies für manche Ads."*
+
+**Warum das monatelang durchging:** `scripts/check_completeness.py` hat nur geprüft, ob
+eine Datei existiert, deren Name mit `AD-COPY` beginnt. Eine Tabelle mit 6 Zeilen für
+16 Ads war damit „ja". Belegt am 2026-12-30 durch Nachzählen in Drive:
+
+| Lieferordner | Ads im Ordner | Ads mit Copy |
+|---|---|---|
+| `2026-12-27 - Quitvanta` | 11 | 5 |
+| `2026-12-28 - Florivelle` | 11 | 5 |
+| `2026-12-28 - Senselle` | 16 | 6 |
+| `2026-12-27 - Viresta` | 10 | 10, aber eine Zeile ohne Description |
+
+Vier Lieferungen aus drei Tagen, 22 Ads ohne Copy, kein einziger Befund.
+
+```bash
+python3 scripts/check_ad_copy.py <liefer_ordner_id> <produkt> <markt>
+```
+
+- **Exit 0** = jede Bildnummer im Lieferordner kommt in Spalte A genau einmal vor, und
+  Primary Text, Headline und Description sind gefüllt. `AD 1, 2, 3` deckt drei Nummern
+  ab — das ist die gewollte Zusammenlegung aus §2c, kein Fehler.
+- **Exit 1** = Lücke, Dublette, leere Zelle oder eine Copy ohne Bild. **Nicht „fertig"
+  melden.** Genau die genannten Nummern nachübersetzen, die vorhandenen nicht neu
+  schreiben.
+- **Exit 2** = es liegt überhaupt keine Ad-Copy im Ordner.
+
+`scripts/check_completeness.py ads` ruft diese Prüfung seit dem 2026-12-30 selbst auf und
+gibt Exit 1 weiter. Wer §2b befolgt, befolgt §2g automatisch mit.
+
+## 2h. Doppelte Bilder erkennt man optisch, nicht per MD5 (blockierend)
+
+Vorgabe von Jeannine am 2026-12-30: *„Oft passiert es aber, dass wir Fotos doppelt haben,
+die gleich aussehen."*
+
+Bis dahin verglich die Routine **nur Bytes** (`md5()` in `agent/build_quellcopy.py` und
+`scripts/import_originale.py`). Facebook liefert dasselbe Motiv aber regelmäßig zweimal
+aus — anderer CDN-Parameter, andere JPEG-Qualität, anderes Byte-Ergebnis. Gemessen:
+
+| Originale-Ordner | Dateien | verschiedene Motive |
+|---|---|---|
+| `nicora - Hengivra` | 22 | **15** |
+| `prosta vit - Prostavia` | 12 | **10** |
+
+Das kostet doppelt: die Vollständigkeitsprüfung meldet dauerhaft fehlende Ads, die es nie
+gab — und **die Copy-Nummern verrutschen**, weil dasselbe Motiv zwei Nummern bekommt. Das
+ist die Ursache der falsch zugeordneten Ad-Copy, die Jeannine am 2026-12-29 im
+Airvanta-Sheet gefunden hat.
+
+Beide Nummerierungsstellen benutzen jetzt **dieselbe** Funktion:
+
+```bash
+python3 agent/bildhash.py <ordner_id>              # Drive-Ordner nachsehen
+python3 agent/bildhash.py --lokal <datei> ...      # lokal
+```
+
+aHash über 16×16 Graustufen, 256 Bit, Schwelle 12. Gemessen lagen echte Dubletten bei
+0–2 Bit, verschiedene Motive derselben Kampagne bei über 60. Fehlt Pillow, fällt das
+Modul auf MD5 zurück und **sagt das** — es bricht nie einen Lauf ab.
+
+**`QUELL-COPY_<Konkurrent>.json` trägt seit dem 2026-12-30 pro Copy den Dateinamen
+(`bild`), zu dem sie gehört.** Eine Zählung allein verrutscht, sobald jemand später ein
+Bild in den Ordner legt; ein Dateiname nicht. `scripts/offene_ads.py` meldet
+`quell_copy_passt_nicht`, wenn `anzahl` nicht zur Zahl der Motive im Ordner passt — genau
+der Befund, der Airvanta, Quitvanta, Senselle und Florivelle am ersten Tag aufgefallen
+wäre.
 
 ## 2c. Ad-Copy-Dokument im Lieferordner (Pflicht)
 

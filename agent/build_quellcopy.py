@@ -19,24 +19,25 @@ der Import sie neben die Bilder in den Originale-Ordner:
 
 Von dort liest Schritt 7.3 (docs/workflow.md) sie wieder.
 """
-import hashlib
 import json
 import os
 import sys
 
-
-def md5(pfad):
-    h = hashlib.md5()
-    with open(pfad, "rb") as f:
-        for block in iter(lambda: f.read(65536), b""):
-            h.update(block)
-    return h.hexdigest()
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bildhash                                                # noqa: E402
 
 
 def main():
     if len(sys.argv) < 4:
         raise SystemExit(__doc__)
-    ergebnis, ausgabe, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
+    ergebnis, ausgabe = sys.argv[1], sys.argv[2]
+    rest = sys.argv[3:]
+    konkurrent = None
+    if "--konkurrent" in rest:
+        i = rest.index("--konkurrent")
+        konkurrent = rest[i + 1]
+        rest = rest[:i] + rest[i + 2:]
+    ids = rest
 
     gesehen = []
     for i in ids:                       # J9 enthaelt gelegentlich Dubletten
@@ -46,11 +47,15 @@ def main():
     out = {"ad_ids_in_reihenfolge": gesehen, "copies": {}, "ohne_copy": [],
            "dubletten_uebersprungen": []}
     n = 0
-    # MD5 ueber ALLE Bilder der Zeile, nicht nur innerhalb einer Ad (CLAUDE.md 3b:
-    # "jede Quell-URL sofort laden und per MD5 deduplizieren"). Gemessen am
-    # 2026-12-09 an der silvaya-Ad 2206726813245056: zwei verschiedene fbcdn-URLs,
-    # dasselbe Bild. Ohne Dedup bekaeme dieselbe Datei zwei Nummern, und ab da
-    # waere jede Copy-Nummer um eins gegen die Bildnummer verschoben.
+    # Dedup ueber ALLE Bilder der Zeile, nicht nur innerhalb einer Ad
+    # (CLAUDE.md 3b). Seit dem 2026-12-30 **optisch**, nicht mehr nur per MD5:
+    # Facebook liefert dasselbe Motiv in zwei Auslieferungen mit verschiedenen
+    # Bytes aus. Belegt an `nicora - Hengivra`: 22 Dateien, 22 verschiedene MD5,
+    # aber nur 15 verschiedene Motive. Ohne optischen Vergleich bekaeme dasselbe
+    # Bild zwei Nummern -- und ab da zeigt jede Copy-Nummer auf ein anderes Bild.
+    # bildhash.gruppen() ist dieselbe Funktion, die scripts/import_originale.py
+    # fuer die Dateinamen benutzt. Beide muessen gleich zaehlen, sonst laufen
+    # Bildnummer und Copy-Nummer wieder auseinander.
     gesehene_md5 = {}
     for i in gesehen:
         erg = os.path.join(ergebnis, i + ".json")
@@ -64,12 +69,16 @@ def main():
             pfad = b.get("file")
             if not pfad or not os.path.exists(pfad):
                 continue
-            h = md5(pfad)
-            if h in gesehene_md5:
+            g = bildhash.gruppen(list(gesehene_md5.keys()) + [pfad])
+            dub = [x for x in g["dubletten"] if x["datei"] == pfad]
+            if dub:
                 out["dubletten_uebersprungen"].append(
-                    {"ad_id": i, "datei": pfad, "gleich_wie": gesehene_md5[h]})
+                    {"ad_id": i, "datei": pfad,
+                     "gleich_wie": gesehene_md5.get(dub[0]["gleich_wie"],
+                                                    dub[0]["gleich_wie"]),
+                     "art": dub[0]["art"], "abstand": dub[0]["abstand"]})
                 continue
-            gesehene_md5[h] = "%s (%s)" % (pfad, i)
+            gesehene_md5[pfad] = "%s (%s)" % (pfad, i)
             bilder.append(b)
         if not bilder:
             hatte_bilder = any(b.get("file") for b in d.get("images", []))
@@ -84,6 +93,11 @@ def main():
             n += 1
             out["copies"][str(n)] = {
                 "ad_id": i,
+                # Der Dateiname, zu dem diese Copy gehoert. Ohne ihn ist die
+                # Zuordnung nur eine Zaehlung, und eine Zaehlung verrutscht,
+                # sobald jemand spaeter ein Bild in den Ordner legt -- genau so
+                # ist die Airvanta-Tabelle am 2026-12-27 falsch geworden.
+                "bild": ("%d_%s_comp.jpg" % (n, konkurrent)) if konkurrent else None,
                 "primary_text": (copy or {}).get("primary_text"),
                 "headline": (copy or {}).get("headline"),
                 "description": (copy or {}).get("description"),
@@ -93,6 +107,11 @@ def main():
                 "page_name": (copy or {}).get("page_name"),
             }
     out["anzahl"] = n
+    out["konkurrent"] = konkurrent
+    out["_pruefe_mich"] = (
+        "anzahl muss gleich der Zahl der VERSCHIEDENEN Motive im Originale-Ordner "
+        "sein. scripts/offene_ads.py prueft das bei jedem Lauf und meldet "
+        "'quell_copy_passt_nicht', wenn nicht.")
     with open(ausgabe, "w") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
 

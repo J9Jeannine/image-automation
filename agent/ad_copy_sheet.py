@@ -169,6 +169,47 @@ def finde_tabelle(folder_id, produkt, markt):
     return None
 
 
+def tabelle_anlegen(folder_id, produkt, markt):
+    """Native Tabelle ueber den Apps-Script-Endpunkt anlegen lassen.
+
+    Der Service-Account kann das nicht -- er hat kein Drive-Kontingent
+    (gemessen am 2026-12-30: sheets.create -> 403 PERMISSION_DENIED). Der
+    Endpunkt laeuft in Jeannines Konto und darf es. Deshalb landete die
+    Ad-Copy bis dahin regelmaessig als CSV im Ordner, und Jeannine musste sie
+    von Hand konvertieren -- ihr Befund vom 2026-12-30: "teilweise haben wir
+    gar keine Tabelle mit Add-Copies".
+
+    Kennt die BEREITGESTELLTE Version von apps-script/Code.gs die Aktion
+    'sheet' noch nicht, antwortet sie mit einer Exception-Seite. Das ist kein
+    Fehler, sondern der Hinweis, dass das Skript einmal neu bereitgestellt
+    werden muss; bis dahin greift der CSV-Weg wie bisher.
+    """
+    import urllib.request
+    name = "AD-COPY %s %s" % (produkt, markt)
+    body = json.dumps({"action": "sheet", "folderId": folder_id,
+                       "name": name}).encode()
+    req = urllib.request.Request(
+        gdrive.endpoint(), data=body, method="POST",
+        headers={"Content-Type": "application/json"})
+    try:
+        roh = urllib.request.urlopen(req, timeout=180).read().decode(
+            "utf-8", "replace")
+    except Exception as e:                                     # noqa: BLE001
+        return None, "Endpunkt nicht erreichbar: %s" % str(e)[:200]
+    if "Exception" in roh or not roh.strip().startswith("{"):
+        return None, ("Der bereitgestellte Apps-Script-Endpunkt kennt die Aktion "
+                      "'sheet' noch nicht. apps-script/Code.gs einmal neu "
+                      "bereitstellen, danach legt die Routine die Tabelle selbst "
+                      "an. Bis dahin: CSV.")
+    try:
+        d = json.loads(roh)
+    except ValueError:
+        return None, "Antwort war kein JSON: %s" % roh[:200]
+    if not d.get("id"):
+        return None, "Antwort ohne id: %s" % roh[:200]
+    return {"id": d["id"], "name": d.get("name", name)}, None
+
+
 def schreibe_tabelle(sid, zeilen9):
     tok, _ = gauth.get_token(SHEETS_RW)
     alles = [KOPF] + zeilen9
@@ -256,6 +297,12 @@ def main():
     englisch = any(z[4].strip() or z[5].strip() or z[6].strip() for z in zeilen7)
 
     tab = finde_tabelle(folder_id, produkt, markt)
+    angelegt_hinweis = None
+    if not tab:
+        # Erst versuchen, die Tabelle anlegen zu LASSEN -- statt sofort auf CSV
+        # auszuweichen. Das ist der Unterschied zwischen "Jeannine konvertiert
+        # jeden Lieferordner von Hand" und "die Routine macht es selbst".
+        tab, angelegt_hinweis = tabelle_anlegen(folder_id, produkt, markt)
     if tab:
         erg = schreibe_tabelle(tab["id"], zeilen9)
         print(json.dumps({"weg": "tabelle", "ok": True, "name": tab["name"],
@@ -269,7 +316,9 @@ def main():
 
     erg = als_csv(folder_id, produkt, markt, zeilen9)
     print(json.dumps({
-        "weg": "csv", "ok": True, "ads": len(zeilen7), "zeilen": len(zeilen9),
+        "weg": "csv", "ok": True,
+        "warum_keine_tabelle": angelegt_hinweis,
+        "ads": len(zeilen7), "zeilen": len(zeilen9),
         "zusammengelegt": zusammengelegt, "englisch_spalten": englisch, **erg,
         "warum": "Im Lieferordner lag keine Tabelle. Der Service-Account darf in Drive "
                  "keine Datei anlegen (kein Speicher-Kontingent), also auch keine "

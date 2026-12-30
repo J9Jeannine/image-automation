@@ -58,6 +58,7 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "agent"))
+import bildhash                                                # noqa: E402
 import gdrive                                                  # noqa: E402
 import gsheets                                                 # noqa: E402
 
@@ -91,10 +92,15 @@ def bilder_in_reihenfolge(zielordner, ad_ids):
     """Alle geholten Bilder in J9-Reihenfolge, MD5-dedupliziert.
 
     Gibt eine Liste [{nummer, ad_id, datei, url}] zurueck. Die Nummer ist dieselbe,
-    die build_quellcopy.py vergibt -- beide deduplizieren gleich, sonst laufen
-    Bildnummer und Copy-Nummer auseinander.
+    die build_quellcopy.py vergibt -- beide deduplizieren ueber dieselbe Funktion
+    `bildhash.gruppen()`, sonst laufen Bildnummer und Copy-Nummer auseinander.
+
+    Seit dem 2026-12-30 wird **optisch** verglichen, nicht nur per MD5: dasselbe
+    Motiv kommt von Facebook regelmaessig mit verschiedenen Bytes. In
+    `nicora - Hengivra` liegen deshalb 22 Dateien fuer 15 Motive -- und die
+    Zaehlung meldete dauerhaft "8 Ads fehlen", die es nie gab.
     """
-    gesehen, out, gesehene_md5, n = [], [], set(), 0
+    gesehen, out, bisher, n = [], [], [], 0
     for i in ad_ids:
         if i not in gesehen:
             gesehen.append(i)
@@ -110,10 +116,10 @@ def bilder_in_reihenfolge(zielordner, ad_ids):
             pfad = b.get("file")
             if not pfad or not os.path.exists(pfad):
                 continue
-            h = md5(pfad)
-            if h in gesehene_md5:
+            g = bildhash.gruppen(bisher + [pfad])
+            if any(x["datei"] == pfad for x in g["dubletten"]):
                 continue
-            gesehene_md5.add(h)
+            bisher.append(pfad)
             n += 1
             out.append({"nummer": n, "ad_id": i, "datei": pfad, "url": b.get("url")})
     return out
@@ -245,7 +251,8 @@ def eine_zeile(eintrag, originale_id, trocken):
     if not trocken and bilder:
         qc = os.path.join(arbeit, "quellcopy.json")
         p = subprocess.run([sys.executable, os.path.join(REPO, "agent", "build_quellcopy.py"),
-                            arbeit, qc] + list(eintrag["ad_ids"]),
+                            arbeit, qc] + list(eintrag["ad_ids"])
+                           + ["--konkurrent", eintrag["competitor"]],
                            capture_output=True, text=True, timeout=600)
         bericht["quellcopy_bau"] = (p.stdout or p.stderr or "")[-400:].strip()
         # Kamen IDs nicht aus dem Sheet, muss das IM ORDNER stehen -- nicht nur im
