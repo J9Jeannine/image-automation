@@ -289,6 +289,27 @@ def eine_zeile(z, originale, tagesordner_je_markt, ohne_hash=False):
         if qc and qc.get("anzahl") is not None and qc["anzahl"] != soll:
             b["quell_copy_anzahl"] = qc["anzahl"]
             b["arbeit"].append("quell_copy_passt_nicht")
+        # Eine QUELL-COPY-Datei kann die richtige ANZAHL haben und trotzdem
+        # Ads schulden: `ohne_copy` nennt die Ads, deren Abruf gescheitert ist.
+        # Bis zum 2026-12-30 hat das niemand ausgewertet -- und genau das ist
+        # die Ursache der sechs kaputten ZA-Lieferungen vom 27./28.12.2026
+        # (CLAUDE.md 2i). Die Zahl in `anzahl` zaehlt nur die Copies, die
+        # ankamen, nie die, die fehlen.
+        if qc:
+            offen = list(qc.get("ad_ids_ohne_copy")
+                         or [o.get("ad_id") for o in (qc.get("ohne_copy") or [])
+                             if o.get("ad_id")])
+            # Eine Ad, deren Bild nur als optische Dublette uebersprungen wurde,
+            # schuldet keine Copy -- sie hat keine eigene Nummer.
+            dub_ids = {d.get("ad_id") for d in (qc.get("dubletten_uebersprungen") or [])}
+            mit = set()
+            for v in (qc.get("copies") or {}).values():
+                if isinstance(v, dict) and (v.get("primary_text") or "").strip():
+                    mit.add(v.get("ad_id"))
+            offen = [i for i in offen if i not in mit and i not in dub_ids]
+            if offen:
+                b["quell_copy_ohne_copy"] = offen
+                b["arbeit"].append("quell_copy_unvollstaendig")
 
     dateien = gdrive.listing(lief["id"])
     if not any("produktbild" in f["name"].lower() for f in dateien):
@@ -309,6 +330,15 @@ def eine_zeile(z, originale, tagesordner_je_markt, ohne_hash=False):
         elif copy_rc != 0:
             b["arbeit"].append("ad_copy_alt_luecke" if alt
                                else "ad_copy_unvollstaendig")
+        # Eine CSV ist KEINE Tabelle. CLAUDE.md 2c verlangt eine Google-Tabelle
+        # im Lieferordner; die CSV ist nur der Notausgang, weil der
+        # Service-Account kein Drive-Kontingent hat und selbst keine Datei
+        # anlegen kann. Bis zum 2026-12-30 ging eine CSV-Lieferung mit Exit 0
+        # durch und fiel nie wieder auf -- das ist Jeannines Punkt "teilweise
+        # haben wir gar keine Tabelle mit Ad-Copies". Sie zaehlt nicht als
+        # fehlende Copy (die Daten sind ja da), aber sie bleibt sichtbar.
+        if (copy_erg.get("quelle") or {}).get("art") == "csv" and not alt:
+            b["arbeit"].append("ad_copy_nur_csv")
     except SystemExit as e:                                      # noqa: BLE001
         b["ad_copy"] = {"fehler": str(e)[:200]}
         b["arbeit"].append("ad_copy_nicht_pruefbar")
@@ -345,7 +375,8 @@ def main():
         if z["markt"] not in tagesordner:
             continue
         b = eine_zeile(z, originale, tagesordner, a.ohne_hash)
-        echt = [x for x in b.get("arbeit", []) if not x.startswith("ad_copy_alt")]
+        echt = [x for x in b.get("arbeit", [])
+                if not x.startswith("ad_copy_alt") and x != "ad_copy_nur_csv"]
         b["arbeit_echt"] = echt
         if echt:
             offen += 1

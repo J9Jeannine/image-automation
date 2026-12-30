@@ -58,11 +58,50 @@ RO = ["https://www.googleapis.com/auth/drive.readonly",
 
 
 def nummern_aus_label(label):
-    """"AD 1, 2, 3" -> [1,2,3]. "AD 7" -> [7]. Alles andere -> []."""
+    r"""Die Bildnummern, die eine Copy-Zeile abdeckt.
+
+        "AD 1, 2, 3"            -> [1, 2, 3]
+        "AD 7"                  -> [7]
+        "AD 1-3"                -> [1, 2, 3]     (Bereich, seit 2026-12-30)
+        "AD 1, AD 1b, AD 2"     -> [1, 2]        (Variante zaehlt einmal)
+        alles andere            -> []
+
+    Zwei Faelle, die bis zum 2026-12-30 falsch gelesen wurden:
+
+    * **Bereiche.** `re.findall(r"\d+")` machte aus "AD 1-3" die Liste [1, 3];
+      die 2 fiel lautlos weg. Je nachdem, wie die Tabelle geschrieben war,
+      meldete die Pruefung dann eine Luecke, die es nicht gab, oder uebersah
+      eine, die es gab.
+    * **Buchstaben-Varianten.** "AD 1, AD 1b, AD 2, AD 2b" (so steht es in der
+      Senselle-Tabelle vom 28.12.2026) ergab [1, 1, 2, 2] und damit zwei
+      gemeldete Dubletten, die keine sind -- `1b` ist dieselbe Bildnummer in
+      einer zweiten Variante, keine zweite Abdeckung von Bild 1.
+
+    Die Reihenfolge bleibt die der Nennung, damit die Zeilenfolge der Tabelle
+    nachvollziehbar bleibt (CLAUDE.md 2c: Reihenfolge = die der ersten Ad).
+    """
     if not label:
         return []
     rest = re.sub(r"^\s*ads?\b", "", label.strip(), flags=re.I)
-    return [int(n) for n in re.findall(r"\d+", rest)]
+    out = []
+    for stueck in re.split(r"[,;/]|\bund\b|\band\b", rest, flags=re.I):
+        stueck = re.sub(r"\bads?\b", " ", stueck, flags=re.I).strip()
+        if not stueck:
+            continue
+        m = re.match(r"^\s*(\d+)\s*[-\u2013\u2014]\s*(\d+)\s*$", stueck)
+        if m:                                   # "1-3" -> 1, 2, 3
+            a, b = int(m.group(1)), int(m.group(2))
+            if a <= b and b - a <= 200:
+                out.extend(range(a, b + 1))
+                continue
+        for n in re.findall(r"\d+", stueck):   # "1b" -> 1
+            out.append(int(n))
+    gesehen, eindeutig = set(), []
+    for n in out:
+        if n not in gesehen:
+            gesehen.add(n)
+            eindeutig.append(n)
+    return eindeutig
 
 
 def gelieferte_nummern(liefer_id, produkt, markt):

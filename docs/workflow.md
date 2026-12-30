@@ -656,6 +656,14 @@ python3 scripts/check_completeness.py originale <ordner_id> "<Konkurrent>" --sol
   python3 agent/gdrive.py doc <ordner_id> "QUELL-COPY_<Konkurrent>.json" /tmp/ads/<j9_row>/quellcopy.json
   ```
 
+  **Der Exit-Code von `build_quellcopy.py` wird ausgewertet** (`CLAUDE.md` §2i):
+  `0` = jede Ad-ID hat eine Copy. `3` = mindestens eine nicht, auch nicht über die
+  AfterLib-API — die Datei ist brauchbar, deckt aber nicht alle Ads ab, die offenen IDs
+  stehen in `ad_ids_ohne_copy`. Bei `3` gilt die Zeile als **Lücke**: sie wird im Bericht
+  genannt und nie als „erledigt" gemeldet. Bis zum 2026-12-30 endete das Skript hier immer
+  mit `0`, und genau daraus entstanden die sechs unvollständigen ZA-Tabellen vom
+  27./28.12.2026.
+
   `fetch_ads.sh` nimmt höchstens 3 gleichzeitig und wiederholt Fehlschläge einzeln, bis zu
   drei Runden — **keine höhere Parallelität**, sie erzeugt die Fehlschläge selbst
   (`CLAUDE.md` §3c). Eine Datei, die schon im Ordner liegt, wird **nicht** erneut
@@ -988,6 +996,22 @@ G: Primary Text (EN) | H: Headline (EN) | I: Description (EN)
 
 übersetzt **und lokalisiert**, mit einer Zeile je Ad — bzw. **einer Zeile je verschiedener
 Copy**, siehe die zwei Nachträge gleich unten.
+
+**Vor allem anderen: die Quell-Copy muss vollständig sein.** Lies
+`QUELL-COPY_<Konkurrent>.json` und sieh zuerst auf `ad_ids_ohne_copy` bzw. `ohne_copy`.
+Nennt einer der beiden eine Ad, die keine Copy hat und nicht als optische Dublette
+übersprungen wurde, dann **fehlt** diese Copy — hol sie in diesem Lauf über
+`python3 agent/afterlib_api.py` nach (`CLAUDE.md` §2i, §4d) und schreib die Datei neu.
+Ohne diesen Schritt deckt die Tabelle weniger Ads ab als geliefert wurden, und die
+übrigen Copies rücken auf die falschen Nummern. Genau so sind die sechs ZA-Tabellen vom
+27./28.12.2026 entstanden.
+
+**Die Zuordnung Copy → Bild kommt aus `copies_nach_ad_id`, nicht aus der laufenden
+Nummer.** `copies` ist nach laufender Nummer geschlüsselt; die verrutscht, sobald jemand
+später ein Bild in den Ordner legt oder eine Ad in einem Lauf kein Bild bekommen hat. Die
+Ad-ID verrutscht nie. Liegt `copies_nach_ad_id` in der Datei (ab 2026-12-30), ist sie die
+Quelle der Wahrheit; die Felder `nummern` und `bilder` darin sagen, welche Bilder zu
+dieser Copy gehören.
 
 **Nachtrag 1, gleiche Copy = eine Zeile.** Vorgabe von Jeannine am 2026-12-07: *„wenn
 mehrere Ads die gleiche Ad-Copy haben, dass du das zusammen reinmachst, also dass du dann

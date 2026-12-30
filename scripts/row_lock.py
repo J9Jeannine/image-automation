@@ -33,6 +33,7 @@ sehen zwei verschiedene Container einander ueberhaupt.
 """
 import datetime
 import json
+import re
 import os
 import socket
 import sys
@@ -111,7 +112,48 @@ def lesen(state_id):
         raise SystemExit("row_locks.json enthaelt %s statt eines Objekts. Nicht "
                          "ueberschreiben, nicht generieren. Datei-ID %s"
                          % (type(d).__name__, ex["id"]))
-    return d, ex["id"]
+    return _alte_form_mitlesen(d), ex["id"]
+
+
+def _alte_form_mitlesen(d):
+    """Sperren aus der alten, von Hand geschriebenen Form mit aufnehmen.
+
+    Bis dieses Skript existierte, stand die Sperrregel nur als Prosa in
+    docs/workflow.md (CLAUDE.md 3). Sessions haben sie deshalb von Hand gesetzt
+    und dabei eine andere Form benutzt -- in State/row_locks.json des Marktes ZA
+    liegt sie bis heute:
+
+        {"locks": [{"key": "ZA-37", "row": 37, "tab": "ZA",
+                    "status": "released", ...}], "open_locks": [], ...}
+
+    `acquire` liest Sperren als Schluessel der obersten Ebene ("ZA!37"). Eine
+    Sperre in der alten Form ist dort unsichtbar -- zwei Sessions koennen
+    dieselbe Zeile nehmen, und genau dieser Schaden ist am 2026-08-28 schon
+    einmal eingetreten (Dermaflex FI, 12 doppelt gerenderte Bilder).
+
+    Deshalb werden offene Alt-Sperren beim Lesen in die heutige Form uebersetzt.
+    Geschrieben wird weiter nur die heutige Form; die alten Listen bleiben
+    unangetastet in der Datei stehen.
+    """
+    for feld in ("locks", "open_locks"):
+        for e in (d.get(feld) or []):
+            if not isinstance(e, dict):
+                continue
+            if e.get("status") == "released" or e.get("released_at"):
+                continue                      # schon freigegeben, sperrt nichts
+            key = e.get("key") or ""
+            if "!" not in key:
+                tab, row = e.get("tab"), e.get("row")
+                if tab and row:
+                    key = "%s!%s" % (tab, row)
+                else:                          # "ZA-37" -> "ZA!37"
+                    key = re.sub(r"^([A-Za-z-]+)-(\d+)$", r"\1!\2", key)
+            if not key or "!" not in key or key in d:
+                continue
+            d[key] = {"locked_at": e.get("locked_at"),
+                      "session": e.get("session"),
+                      "_aus_alter_form": feld}
+    return d
 
 
 def schreiben(state_id, datei_id, locks):
@@ -240,17 +282,32 @@ def release(state_id, key):
 def show(state_id, ttl=TTL_MINUTEN):
     ttl = float(ttl)
     locks, datei_id = lesen(state_id)
-    out = []
+    out, fremd = [], {}
     meta = {k: locks[k] for k in sorted(locks) if ist_meta(k)}
     for k in sorted(k for k in locks if not ist_meta(k)):
-        a = alter_minuten(locks[k])
-        out.append({"schluessel": k, "session": locks[k].get("session"),
-                    "locked_at": locks[k].get("locked_at"),
+        e = locks[k]
+        if not isinstance(e, dict):
+            # `show` ist stuerzte hier ab, sobald ein Eintrag eine Liste war
+            # (AttributeError: 'list' object has no attribute 'get'). Eine
+            # aeltere Fassung hat `locks` als Liste abgelegt. Ein Absturz beim
+            # blossen Nachsehen ist der falsche Umgang damit: die Sperrdatei
+            # wird nicht ueberschrieben, der fremde Eintrag wird nur gemeldet.
+            fremd[k] = type(e).__name__
+            continue
+        a = alter_minuten(e)
+        out.append({"schluessel": k, "session": e.get("session"),
+                    "locked_at": e.get("locked_at"),
                     "alter_minuten": None if a is None else round(a, 1),
                     "aktiv": bool(a is not None and a < ttl)})
-    print(json.dumps({"datei_id": datei_id, "anzahl": len(out),
-                      "ttl_minuten": ttl, "sperren": out, "meta": meta},
-                     ensure_ascii=False, indent=2))
+    erg = {"datei_id": datei_id, "anzahl": len(out),
+           "ttl_minuten": ttl, "sperren": out, "meta": meta}
+    if fremd:
+        erg["nicht_lesbare_eintraege"] = fremd
+        erg["bericht"] = ("%d Eintrag/Eintraege in row_locks.json haben nicht die "
+                          "Form eines Sperreintrags (%s). Sie wurden beim Anzeigen "
+                          "uebersprungen und NICHT veraendert."
+                          % (len(fremd), ", ".join("%s=%s" % x for x in sorted(fremd.items()))))
+    print(json.dumps(erg, ensure_ascii=False, indent=2))
     return 0
 
 

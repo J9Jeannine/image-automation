@@ -74,9 +74,10 @@ niemand korrigiert sie. Vier Weckuhren sind kein Ablauf.
 |---|---|
 | **ganz zuerst** | `python3 scripts/offene_ads.py` (§2f). Es sagt, welche Zeilen wirklich Arbeit haben — unabhängig davon, ob sich ein Kommentar geändert hat. **Exit 1 heißt: es ist etwas offen, „nichts Neues“ wäre eine Falschaussage.** |
 | **dann** | `docs/workflow.md` **Schritt 2.0** — **ein Kommando: `python3 scripts/import_originale.py`** (seit 2026-12-09). Es holt die Arbeitsliste, ruft die **neuen** Links aus dem J9 Success Sheet gedrosselt ab, dedupliziert per MD5, legt den Originale-Ordner an **oder benennt ihn um**, lädt nur Fehlendes hoch, schreibt `QUELL-COPY_*.json`, zählt nach und füllt die Ad-Link-Spalte. Exit 0 = vollständig, Exit 1 = Lücke (Nummern im Bericht), Exit 2 = nichts offen. Den `zeilen-matcher` zum Gegenprüfen startet weiter der Lauf. **Das ist der Schritt, der neue Produkte überhaupt erst sichtbar macht.** Ohne ihn findet der Lauf nur, was im Funnel Sheet schon als Kommentar steht. |
-| **dann** | `docs/workflow.md` **Schritt 4a** — Originale-Ordner und `QUELL-COPY_*.json` einer Zeile prüfen und, wenn unvollständig, **in diesem Lauf** nachholen |
+| **dann** | `docs/workflow.md` **Schritt 4a** — Originale-Ordner und `QUELL-COPY_*.json` einer Zeile prüfen und, wenn unvollständig, **in diesem Lauf** nachholen. Unvollständig heißt auch: `ohne_copy` bzw. `ad_ids_ohne_copy` nennt eine Ad (§2i). Nachgeholt wird über `agent/afterlib_api.py`, nie über eine Suche in der Werbebibliothek. |
 | **nachher** | `docs/workflow.md` **Schritt 7.5** — pro Bild ein `bild-pruefer`, abgelehnte im selben Lauf nachrendern (max. 3 Versuche), Rest in `flagged_for_regeneration.json` |
 | **zum Schluss** | `python3 scripts/check_completeness.py ads …` (§2b). Es prüft seit dem 2026-12-30 auch, ob die Ad-Copy **jede** gelieferte Ad abdeckt (§2g). Exit 1 = nicht „fertig“ melden. |
+| **und** | kein `arbeit_echt`-Eintrag `quell_copy_unvollstaendig` mehr offen (§2i). Eine Zeile mit fehlender Quell-Copy kann keine vollständige Ad-Copy-Tabelle haben — „fertig“ wäre dort immer eine Falschaussage. |
 
 Eine Zeile, deren Links Schritt 2.0 gerade eingetragen hat, wird **im selben Lauf**
 übersetzt und gerendert — nicht erst am nächsten Morgen.
@@ -391,6 +392,95 @@ Bild in den Ordner legt; ein Dateiname nicht. `scripts/offene_ads.py` meldet
 `quell_copy_passt_nicht`, wenn `anzahl` nicht zur Zahl der Motive im Ordner passt — genau
 der Befund, der Airvanta, Quitvanta, Senselle und Florivelle am ersten Tag aufgefallen
 wäre.
+
+## 2i. Eine unvollständige Quell-Copy ist ein Befund, kein Erfolg (blockierend)
+
+Vorgabe von Jeannine am 2026-12-30: *„Es ist ja nicht nur der Fakt, dass es jetzt mit
+diesen 6 Produkten ist, sondern es ist ja immer wieder weiter das Problem, dass es immer
+wieder passiert. Ich will, dass das Problem grundsätzlich fixt."*
+
+**Das ist die gemeinsame Ursache fast aller Ad-Copy-Fehler.** `agent/build_quellcopy.py`
+hat jede Ad, deren Abruf scheiterte, in einen Block `ohne_copy` geschrieben — und danach
+mit **Exit 0** geendet. Kein Schritt danach hat diesen Block je gelesen. Der Lauf hielt die
+Datei für fertig, nummerierte die verbliebenen Copies von 1 an durch und deckte den Rest
+mit einer Füllzeile ab. Daraus entstehen **gleichzeitig** die fehlenden Ad-Copies, die
+verrutschte Zuordnung und die scheinbar doppelten Motive.
+
+Belegt am 2026-12-30 an sechs ZA-Lieferungen vom 27./28.12.2026:
+
+| Lieferung | Ad-IDs | Copies in der Datei | in `ohne_copy` | Folge in der Tabelle |
+|---|---|---|---|---|
+| `2026-12-27 - Viresta` | 11 | 6 | 5 | Zeile `AD 7, 8, 9, 10` ohne Description |
+| `2026-12-27 - Prostiva` | 11 | 6 | 5 | Zeile `AD 7, 8, 9, 10` ohne Description |
+| `2026-12-27 - Pulmiva` | 11 | 7 | 5 | Ads 6, 7, 8, 9 ganz ohne Copy |
+| `2026-12-27 - Quitvanta` | 15 | 8 | 7 | Ads 2, 4, 7, 8, 9, 11 ganz ohne Copy |
+| `2026-12-28 - Florivelle` | 9 | 5 | 6 | 6 leere Zellen |
+| `2026-12-28 - Senselle` | 8 | 8 | 0 | AD 9 und AD 10 ganz leer |
+
+Der Grund stand in jeder dieser Dateien wörtlich drin: *„Bot-Schutz hat nach 14 Reloads
+immer noch nicht durchgelassen"*. **Genau diese Ads liefert die AfterLib-REST-API
+klaglos** — am 2026-12-30 nachgewiesen für `1118603930412124`, die seit dem 27.12. als
+nicht abrufbar galt.
+
+Verbindlich, in jedem Lauf:
+
+1. **`agent/build_quellcopy.py` holt jede Ad ohne Copy über `agent/afterlib_api.py` nach.**
+   Das ist `Bash`, kein Konnektor (§4d) — es geht also auch unbeaufsichtigt und in einem
+   Unter-Agenten. Es wird **nicht** in der öffentlichen Werbebibliothek gesucht; eine dort
+   nicht gefundene Ad bleibt ein Befund (§4d Punkt 3).
+2. **Exit 3 heißt: mindestens eine Ad-ID hat keine Copy.** Die Datei ist geschrieben und
+   brauchbar, aber sie deckt nicht alle Ads ab. `scripts/import_originale.py` wertet das
+   aus und zählt die Zeile als **Lücke**. „Erledigt" darf dann nicht im Bericht stehen.
+   Die offenen IDs stehen in `ad_ids_ohne_copy`.
+3. **`scripts/offene_ads.py` findet das auch in alten Ordnern.** Es meldet
+   `quell_copy_unvollstaendig`, sobald `ohne_copy` bzw. `ad_ids_ohne_copy` eine Ad nennt,
+   die keine Copy hat und nicht als optische Dublette übersprungen wurde. Das zählt zu
+   `arbeit_echt` — eine solche Zeile gilt nie als fertig, egal was im State steht.
+4. **Die Copy wird zusätzlich je Ad-ID abgelegt.** `copies` ist nach laufender Nummer
+   geschlüsselt, und eine laufende Nummer verrutscht, sobald jemand später ein Bild in den
+   Ordner legt oder eine Ad in diesem Lauf kein Bild bekommt. `copies_nach_ad_id`
+   verrutscht nie. Schritt 7.3 und der `copy-zuordnungs-pruefer` lesen **bevorzugt dort**.
+
+**Die Zahl `anzahl` ist kein Nachweis für Vollständigkeit.** Sie zählt nur die Copies, die
+angekommen sind, nie die, die fehlen. Eine Datei mit `anzahl: 8` und sieben Ads in
+`ohne_copy` sah bis zum 2026-12-30 genauso aus wie eine vollständige.
+
+## 2j. Ad-Nummern in der Copy-Tabelle werden geparst, nicht geraten (blockierend)
+
+Zwei Lesefehler in `scripts/check_ad_copy.py`, beide am 2026-12-30 belegt und behoben:
+
+- **Bereiche.** `AD 1-3` wurde als `[1, 3]` gelesen — die 2 fiel lautlos weg. Je nach
+  Tabelle meldete die Prüfung dadurch eine Lücke, die es nicht gab, oder übersah eine, die
+  es gab. Jetzt wird der Bereich ausgeschrieben: `[1, 2, 3]`.
+- **Buchstaben-Varianten.** `AD 1, AD 1b, AD 2, AD 2b` (so steht es in der
+  Senselle-Tabelle vom 28.12.) ergab `[1, 1, 2, 2]` und damit zwei gemeldete Dubletten,
+  die keine sind — `1b` ist dieselbe Bildnummer in einer zweiten Variante, keine zweite
+  Abdeckung von Bild 1. Jetzt zählt jede Nummer je Zeile genau einmal.
+
+Eine gemeldete Dublette oder Lücke, die aus einer Schreibweise des Labels entsteht, ist
+schlimmer als keine Prüfung: sie lenkt den nächsten Lauf auf eine Ad, der nichts fehlt,
+und lässt die echte Lücke daneben stehen.
+
+## 2k. Sperren gelten über Formatgrenzen hinweg (blockierend)
+
+`scripts/row_lock.py` liest Sperren als Schlüssel der obersten Ebene (`ZA!44`). In
+`State/row_locks.json` des Marktes ZA liegt aber bis heute die **ältere, von Hand
+geschriebene Form** — `{"locks": [{"key": "ZA-37", "status": "released", …}],
+"open_locks": []}`. Sie stammt aus der Zeit, als die Sperrregel nur als Prosa in
+`docs/workflow.md` stand (§3).
+
+Zwei Folgen, beide am 2026-12-30 belegt:
+
+1. **`row_lock.py show` ist abgestürzt** (`AttributeError: 'list' object has no attribute
+   'get'`), sobald jemand nachsehen wollte, wer eine Zeile hält.
+2. **`acquire` hat die Alt-Sperren nicht gesehen.** Eine offene Sperre in der alten Form
+   ist dort unsichtbar — zwei Sessions können dieselbe Zeile nehmen. Genau dieser Schaden
+   ist am 2026-08-28 schon einmal eingetreten (Dermaflex FI, 12 doppelt gerenderte Bilder).
+
+Beides ist behoben: beim Lesen werden offene Alt-Sperren in die heutige Form übersetzt
+(`ZA-44` → `ZA!44`, `tab`+`row` → `ZA!45`), freigegebene ignoriert, und `show` meldet
+fremde Einträge, statt abzustürzen. **Geschrieben wird weiter nur die heutige Form**; die
+alten Listen bleiben unangetastet in der Datei stehen.
 
 ## 2c. Ad-Copy-Dokument im Lieferordner (Pflicht)
 

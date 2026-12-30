@@ -255,6 +255,26 @@ def eine_zeile(eintrag, originale_id, trocken):
                            + ["--konkurrent", eintrag["competitor"]],
                            capture_output=True, text=True, timeout=600)
         bericht["quellcopy_bau"] = (p.stdout or p.stderr or "")[-400:].strip()
+        # Exit 3 von build_quellcopy.py heisst: mindestens eine Ad dieser Zeile
+        # hat KEINE Copy -- auch nicht ueber die AfterLib-API. Bis zum
+        # 2026-12-30 wurde dieser Rueckgabewert hier weggeworfen und die Zeile
+        # galt als erledigt; die Ad-Copy-Tabelle deckte danach weniger Ads ab
+        # als geliefert wurden (CLAUDE.md 2i). Jetzt ist es ein Befund, der die
+        # Zeile als unvollstaendig markiert.
+        if p.returncode == 3:
+            fehlende = []
+            try:
+                fehlende = json.load(open(qc)).get("ad_ids_ohne_copy") or []
+            except Exception:                                      # noqa: BLE001
+                pass
+            bericht["quellcopy_unvollstaendig"] = {
+                "ad_ids_ohne_copy": fehlende,
+                "bericht": ("Die Quell-Copy fehlt fuer %d Ad-ID(s): %s. Die "
+                            "Ad-Copy-Tabelle kann diese Ads nicht abdecken. "
+                            "Nicht als erledigt melden (CLAUDE.md 2i)."
+                            % (len(fehlende), ", ".join(map(str, fehlende)))),
+            }
+            bericht.setdefault("luecken", []).append("quellcopy_unvollstaendig")
         # Kamen IDs nicht aus dem Sheet, muss das IM ORDNER stehen -- nicht nur im
         # State. Wer spaeter den Ordner oeffnet, sieht sonst 13 Bilder und haelt
         # alle fuer verlinkt. Die Datei reist mit den Bildern, der State nicht.
@@ -378,7 +398,11 @@ def main():
     for e in eintraege:
         b, ok = eine_zeile(e, originale_id, a.trocken)
         bericht["zeilen"].append(b)
-        if not ok:
+        # Eine Zeile ist auch dann nicht vollstaendig, wenn zwar alle BILDER
+        # liegen, aber die Quell-COPY einzelner Ads fehlt. Beides zaehlt, sonst
+        # meldet der Import "vollstaendig" und die Ad-Copy-Tabelle hat
+        # anschliessend zu wenige Zeilen (CLAUDE.md 2i).
+        if not ok or b.get("quellcopy_unvollstaendig"):
             luecken.append(e["j9_row"])
 
     bericht["luecken_bei_j9_zeilen"] = luecken

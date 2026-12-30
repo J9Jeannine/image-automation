@@ -18,6 +18,35 @@ der Import sie neben die Bilder in den Originale-Ordner:
         "QUELL-COPY_<Konkurrent>.json" <ausgabe.json>
 
 Von dort liest Schritt 7.3 (docs/workflow.md) sie wieder.
+
+Nachholen statt aufgeben (seit 2026-12-30, CLAUDE.md 2i)
+-------------------------------------------------------
+Bis zum 2026-12-30 hat dieses Skript jede Ad, deren Abruf gescheitert ist,
+nach `ohne_copy` geschrieben -- und danach mit Exit 0 geendet. Der Lauf hielt
+die Datei deshalb fuer fertig und nummerierte die verbliebenen Copies von 1 an
+durch. Belegt an sechs ZA-Lieferungen vom 27./28.12.2026:
+
+    Viresta/Prostiva  11 Ad-IDs ->  6 Copies, 5 in ohne_copy
+    Pulmiva           11 Ad-IDs ->  7 Copies, 5 in ohne_copy  (Ads 6-9 ohne Copy)
+    Quitvanta         15 Ad-IDs ->  8 Copies, 7 in ohne_copy  (Ads 2,4,7,8,9,11 ohne Copy)
+    Florivelle         9 Ad-IDs ->  5 Copies, 6 in ohne_copy
+    Senselle           8 Ad-IDs ->  8 Copies  (Tabelle trotzdem unvollstaendig)
+
+Der Grund war in allen Faellen derselbe: der Playwright-Weg ueber facebook.com
+lief in den Bot-Schutz ("Bot-Schutz hat nach 14 Reloads immer noch nicht
+durchgelassen"). Genau diese Ads liefert die AfterLib-REST-API klaglos.
+Deshalb fragt dieses Skript jede Ad ohne Copy jetzt noch einmal ueber
+`agent/afterlib_api.py` (CLAUDE.md 4d -- Bash, kein Konnektor) und schreibt sie
+mit `"quelle": "afterlib"` in die Datei.
+
+Exit-Codes -- der Aufrufer MUSS sie auswerten:
+
+    0   jede Ad-ID hat eine Copy. Nur dann ist die Datei vollstaendig.
+    3   mindestens eine Ad-ID hat keine Copy, auch nicht ueber AfterLib.
+        Die Datei ist geschrieben und brauchbar, aber sie deckt nicht alle Ads
+        ab -- das ist ein BEFUND fuer den Bericht, kein Erfolg. Die betroffenen
+        IDs stehen in `ohne_copy` und werden auf stderr genannt.
+    1   Aufruffehler.
 """
 import json
 import os
@@ -25,6 +54,47 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bildhash                                                # noqa: E402
+
+try:                                                           # noqa: SIM105
+    import afterlib_api                                        # noqa: E402
+except Exception:                                              # noqa: BLE001
+    afterlib_api = None
+
+
+def _afterlib_copy(ad_id):
+    """Copy EINER Ad ueber die AfterLib-REST-API, oder None.
+
+    Das ist der Weg aus CLAUDE.md 4d: ein Bash-Aufruf mit dem Secret
+    AFTERLIB_API_KEY, kein Konnektor, deshalb auch in einem unbeaufsichtigten
+    Lauf und in einem Unter-Agenten verfuegbar. Es wird NICHT in der
+    oeffentlichen Werbebibliothek gesucht -- eine nicht gefundene Ad bleibt ein
+    Befund (CLAUDE.md 4d Punkt 3).
+    """
+    if afterlib_api is None:
+        return None, "agent/afterlib_api.py nicht importierbar"
+    if not (os.environ.get("AFTERLIB_API_KEY") or "").strip():
+        return None, "AFTERLIB_API_KEY fehlt -- Secret der Umgebung J9 Images"
+    try:
+        d = afterlib_api.ad_per_link(str(ad_id))
+    except Exception as e:                                     # noqa: BLE001
+        return None, "AfterLib: %s" % str(e)[:160]
+    ac = (d or {}).get("advertiserContent") or {}
+    text = (ac.get("body") or "").strip()
+    if not text:
+        return None, "AfterLib kennt die Ad, liefert aber keinen Anzeigentext"
+    return {
+        "primary_text": text,
+        "headline": (ac.get("title") or ac.get("headline") or "").strip() or None,
+        "description": (ac.get("description")
+                        or ac.get("linkDescription") or "").strip() or None,
+        "caption": (ac.get("caption") or "").strip() or None,
+        "cta_text": (ac.get("callToAction") or ac.get("cta") or "").strip() or None,
+        "link_url": d.get("landingPageUrl"),
+        "page_name": ((d.get("page") or {}).get("name")
+                      if isinstance(d.get("page"), dict) else None),
+        "quelle": "afterlib",
+        "afterlib_uuid": d.get("id"),
+    }, None
 
 
 def main():
@@ -106,8 +176,82 @@ def main():
                 "link_url": (copy or {}).get("link_url"),
                 "page_name": (copy or {}).get("page_name"),
             }
+    # ------------------------------------------------------------------
+    # Nachholen, was der Playwright-Weg nicht bekommen hat (CLAUDE.md 2i).
+    #
+    # Bis zum 2026-12-30 endete die Arbeit hier und `ohne_copy` blieb als
+    # Notiz stehen, die niemand ausgewertet hat. Genau daran sind die sechs
+    # ZA-Lieferungen vom 27./28.12. gescheitert. Jede Ad ohne Copy bekommt
+    # jetzt einen zweiten Versuch ueber die AfterLib-REST-API -- der Weg, der
+    # in CLAUDE.md 4d ohnehin fuer die Bilder vorgeschrieben ist.
+    # ------------------------------------------------------------------
+    out["nachgeholt"] = []
+    hat_copy = set()
+    for v in out["copies"].values():
+        if (v.get("primary_text") or "").strip():
+            hat_copy.add(v.get("ad_id"))
+
+    for ad_id in gesehen:
+        if ad_id in hat_copy:
+            continue
+        c, grund = _afterlib_copy(ad_id)
+        if not c:
+            for o in out["ohne_copy"]:
+                if o["ad_id"] == ad_id:
+                    o["afterlib"] = grund
+                    break
+            else:
+                out["ohne_copy"].append({"ad_id": ad_id,
+                                         "grund": "keine Copy geladen",
+                                         "afterlib": grund})
+            continue
+        # Die Nummern-Eintraege dieser Ad nachtraeglich fuellen -- so behalten
+        # Bildnummer und Copy-Nummer ihre Zuordnung.
+        getroffen = False
+        for k, v in out["copies"].items():
+            if v.get("ad_id") == ad_id:
+                v.update({x: y for x, y in c.items() if y is not None})
+                getroffen = True
+        out["nachgeholt"].append({"ad_id": ad_id, "nummern_gefuellt": getroffen})
+        hat_copy.add(ad_id)
+        out["ohne_copy"] = [o for o in out["ohne_copy"] if o["ad_id"] != ad_id
+                            or not getroffen]
+        if not getroffen:
+            # Die Ad hat in diesem Lauf kein eigenes Bild bekommen (Abruf
+            # gescheitert oder Bild schon aus einem frueheren Lauf im Ordner).
+            # Die Copy wird trotzdem festgehalten, damit Schritt 7.3 sie per
+            # Ad-ID findet, statt sie gar nicht zu haben.
+            out.setdefault("copies_ohne_nummer", {})[ad_id] = c
+
+    # ------------------------------------------------------------------
+    # Verschiebungssichere Zweitansicht: Copy je Ad-ID.
+    #
+    # `copies` ist nach laufender Nummer geschluesselt, und eine laufende
+    # Nummer verrutscht, sobald jemand spaeter ein Bild in den Ordner legt oder
+    # eine Ad in diesem Lauf kein Bild bekommt. Die Ad-ID verrutscht nie.
+    # Schritt 7.3 und der copy-zuordnungs-pruefer lesen bevorzugt hier.
+    # ------------------------------------------------------------------
+    nach_id = {}
+    for k, v in sorted(out["copies"].items(), key=lambda x: int(x[0])):
+        e = nach_id.setdefault(v.get("ad_id"), dict(v))
+        e.setdefault("nummern", [])
+        e["nummern"].append(int(k))
+        e.setdefault("bilder", [])
+        if v.get("bild"):
+            e["bilder"].append(v["bild"])
+    for ad_id, c in (out.get("copies_ohne_nummer") or {}).items():
+        nach_id.setdefault(ad_id, dict(c, nummern=[], bilder=[]))
+    for e in nach_id.values():
+        e.pop("bild", None)
+    out["copies_nach_ad_id"] = nach_id
+
     out["anzahl"] = n
     out["konkurrent"] = konkurrent
+    # Vollstaendig heisst: JEDE Ad-ID dieser Zeile hat einen Anzeigentext.
+    # Nicht "die Datei wurde geschrieben" -- daran ist es bisher vorbeigelaufen.
+    ohne = sorted(set(gesehen) - set(hat_copy))
+    out["vollstaendig"] = not ohne
+    out["ad_ids_ohne_copy"] = ohne
     out["_pruefe_mich"] = (
         "anzahl muss gleich der Zahl der VERSCHIEDENEN Motive im Originale-Ordner "
         "sein. scripts/offene_ads.py prueft das bei jedem Lauf und meldet "
@@ -121,12 +265,29 @@ def main():
         print("Ohne Primary Text: Nummern %s -- im Bericht nennen."
               % ", ".join(fehlt))
     for o in out["ohne_copy"]:
-        print("Ad %s ohne Bild: %s" % (o["ad_id"], o["grund"][:160]))
+        print("Ad %s ohne Bild: %s%s"
+              % (o["ad_id"], o["grund"][:160],
+                 (" | AfterLib: " + o["afterlib"]) if o.get("afterlib") else ""))
     if out["dubletten_uebersprungen"]:
-        print("%d Bild(er) als Dublette uebersprungen (MD5 gleich)."
+        print("%d Bild(er) als Dublette uebersprungen (optisch gleich)."
               % len(out["dubletten_uebersprungen"]))
+    if out["nachgeholt"]:
+        print("%d Ad(s) ueber die AfterLib-API nachgeholt: %s"
+              % (len(out["nachgeholt"]),
+                 ", ".join(x["ad_id"] for x in out["nachgeholt"])))
     print("Geschrieben: %s" % ausgabe)
+
+    if ohne:
+        # Exit 3, nicht 0. Der Aufrufer darf diese Zeile nicht als fertig
+        # verbuchen: die Ad-Copy deckt sonst weniger Ads ab, als geliefert
+        # werden, und die uebrigen Copies ruecken auf die falschen Nummern.
+        print("UNVOLLSTAENDIG: %d von %d Ad-ID(s) ohne Copy -- %s. "
+              "Das ist ein Befund fuer den Bericht, kein Erfolg "
+              "(CLAUDE.md 2i)."
+              % (len(ohne), len(gesehen), ", ".join(ohne)), file=sys.stderr)
+        return 3
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main() or 0)
