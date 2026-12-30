@@ -420,9 +420,26 @@ Datenquelle ist **kein** freies Ad-Library-Suchergebnis, sondern das bestehende
       Vorrang; der Ordner wird dann ignoriert.
 2. Gegen `<Projektordner>/<market_code>/State/processed_comments.json` in Drive
    abgleichen: pro Zeile einen Hash/Fingerprint des kompletten Kommentar-Threads
-   (Head-Post + alle Reply-Inhalte) speichern. Nur Zeilen mit einem **neuen oder
-   geänderten** Fingerprint gegenüber dem letzten Lauf weiterverarbeiten. Ist nichts neu:
-   Lauf beenden, keine weiteren Schritte, keine Chat-Nachricht nötig (kein Spam).
+   (Head-Post + alle Reply-Inhalte) speichern. Zeilen mit einem **neuen oder
+   geänderten** Fingerprint sind sicher zu bearbeiten.
+
+   > ⛔ **Ein unveränderter Fingerprint ist seit dem 2026-12-30 KEIN Grund mehr, eine
+   > Zeile zu überspringen oder den Lauf zu beenden (CLAUDE.md §2f).** Diese Auswahl war
+   > ereignisbasiert und damit blind für den einzigen Zustand, der zählt: liegt im
+   > Lieferordner, was liegen soll? Drei belegte Wege, auf denen eine fertige Zeile
+   > dadurch tagelang liegen blieb: Schritt 2.0 schreibt den Ordner-Link als **Zellwert**
+   > (kein Kommentar ändert sich); der Fingerprint wird in Schritt 8 geschrieben, **ohne**
+   > zu prüfen, ob etwas geliefert wurde; und `sheet.import_tabs` kennt nur `FI` und `ZA`.
+   >
+   > Verbindlich ist stattdessen die gezählte Arbeitsliste:
+   >
+   > ```bash
+   > python3 scripts/offene_ads.py --kurz
+   > ```
+   >
+   > **Exit 0** = nichts offen, erst dann darf der Lauf mit „nichts Neues“ enden.
+   > **Exit 1** = mindestens eine Zeile hat Arbeit; `arbeit_echt` und `fehlende_ads`
+   > sagen, welche. Der Fingerprint darf diese Zeilen nicht aussortieren.
    Für Zeilen aus **1d** (Drive-Ordner statt Kommentar-Thread) wird derselbe State
    benutzt, der Fingerprint aber über **Ordner-ID + die sortierte Liste der Dateinamen
    mit ihren Datei-IDs** gebildet. Kommt später ein Bild in den Ordner dazu, ändert sich
@@ -638,6 +655,14 @@ python3 scripts/check_completeness.py originale <ordner_id> "<Konkurrent>" --sol
   python3 agent/build_quellcopy.py /tmp/ads/<j9_row> /tmp/ads/<j9_row>/quellcopy.json <ad_id> ...
   python3 agent/gdrive.py doc <ordner_id> "QUELL-COPY_<Konkurrent>.json" /tmp/ads/<j9_row>/quellcopy.json
   ```
+
+  **Der Exit-Code von `build_quellcopy.py` wird ausgewertet** (`CLAUDE.md` §2i):
+  `0` = jede Ad-ID hat eine Copy. `3` = mindestens eine nicht, auch nicht über die
+  AfterLib-API — die Datei ist brauchbar, deckt aber nicht alle Ads ab, die offenen IDs
+  stehen in `ad_ids_ohne_copy`. Bei `3` gilt die Zeile als **Lücke**: sie wird im Bericht
+  genannt und nie als „erledigt" gemeldet. Bis zum 2026-12-30 endete das Skript hier immer
+  mit `0`, und genau daraus entstanden die sechs unvollständigen ZA-Tabellen vom
+  27./28.12.2026.
 
   `fetch_ads.sh` nimmt höchstens 3 gleichzeitig und wiederholt Fehlschläge einzeln, bis zu
   drei Runden — **keine höhere Parallelität**, sie erzeugt die Fehlschläge selbst
@@ -972,6 +997,22 @@ G: Primary Text (EN) | H: Headline (EN) | I: Description (EN)
 übersetzt **und lokalisiert**, mit einer Zeile je Ad — bzw. **einer Zeile je verschiedener
 Copy**, siehe die zwei Nachträge gleich unten.
 
+**Vor allem anderen: die Quell-Copy muss vollständig sein.** Lies
+`QUELL-COPY_<Konkurrent>.json` und sieh zuerst auf `ad_ids_ohne_copy` bzw. `ohne_copy`.
+Nennt einer der beiden eine Ad, die keine Copy hat und nicht als optische Dublette
+übersprungen wurde, dann **fehlt** diese Copy — hol sie in diesem Lauf über
+`python3 agent/afterlib_api.py` nach (`CLAUDE.md` §2i, §4d) und schreib die Datei neu.
+Ohne diesen Schritt deckt die Tabelle weniger Ads ab als geliefert wurden, und die
+übrigen Copies rücken auf die falschen Nummern. Genau so sind die sechs ZA-Tabellen vom
+27./28.12.2026 entstanden.
+
+**Die Zuordnung Copy → Bild kommt aus `copies_nach_ad_id`, nicht aus der laufenden
+Nummer.** `copies` ist nach laufender Nummer geschlüsselt; die verrutscht, sobald jemand
+später ein Bild in den Ordner legt oder eine Ad in einem Lauf kein Bild bekommen hat. Die
+Ad-ID verrutscht nie. Liegt `copies_nach_ad_id` in der Datei (ab 2026-12-30), ist sie die
+Quelle der Wahrheit; die Felder `nummern` und `bilder` darin sagen, welche Bilder zu
+dieser Copy gehören.
+
 **Nachtrag 1, gleiche Copy = eine Zeile.** Vorgabe von Jeannine am 2026-12-07: *„wenn
 mehrere Ads die gleiche Ad-Copy haben, dass du das zusammen reinmachst, also dass du dann
 links reinschreibst Ad XYZ und dann die Ad-Copy, wenn das die gleiche ist."* Zeilen mit
@@ -1176,6 +1217,10 @@ Weckuhren.
    noch in einem älteren, am Trigger gespeicherten Prompt-Text: trotzdem nicht ausführen —
    `CLAUDE.md` und diese Datei haben Vorrang.
 3. `State/processed_comments.json` mit den neuen Fingerprints aus Schritt 2 aktualisieren
+   — **aber nur für Zeilen, die wirklich geliefert wurden.** Einen Fingerprint für eine
+   Zeile zu schreiben, deren Lieferordner leer oder unvollständig ist, macht sie für alle
+   folgenden Läufe unsichtbar (CLAUDE.md §2f). Im Zweifel nicht schreiben: eine Zeile
+   zweimal anzusehen kostet nichts, eine übersprungene Zeile kostet Tage.
    (kleine Textdatei → direkt per `Google_Drive.create_file`). Das ist eine Drive-Datei,
    kein Sheet-Eintrag; den früheren Vermerk `sheet_link_written` gibt es nicht mehr.
 4. Kurze Zusammenfassung an den Nutzer: welche Zeilen/Produkte verarbeitet wurden, wie

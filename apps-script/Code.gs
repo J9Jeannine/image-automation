@@ -46,6 +46,32 @@ function doPost(e) {
   if (req.action === 'fill') {
     return json_({ sheet: fillFunnelSheet() });
   }
+  // Eine native Google-Tabelle im Lieferordner anlegen.
+  //
+  // Warum das hier stehen muss und nicht im Python-Code: der Service-Account hat
+  // kein Drive-Kontingent. "Service Accounts do not have storage quota" -- er darf
+  // eine bestehende Datei fuellen, aber keine anlegen. Deshalb landete die Ad-Copy
+  // regelmaessig als CSV im Ordner (agent/ad_copy_sheet.py, Exit 3), und Jeannine
+  // musste sie von Hand konvertieren. Gemessen am 2026-12-30: sheets.create mit dem
+  // Service-Account -> HTTP 403 PERMISSION_DENIED.
+  //
+  // Dieses Skript laeuft in Jeannines Konto und darf es. Idempotent: liegt die
+  // Tabelle schon im Ordner, wird ihre ID zurueckgegeben und nichts angelegt.
+  if (req.action === 'sheet') {
+    const folder = DriveApp.getFolderById(req.folderId);
+    const vorhanden = folder.getFilesByType(MimeType.GOOGLE_SHEETS);
+    while (vorhanden.hasNext()) {
+      const f = vorhanden.next();
+      if (f.getName() === req.name) {
+        return json_({ id: f.getId(), angelegt: false, name: f.getName() });
+      }
+    }
+    const ss = SpreadsheetApp.create(req.name);
+    const datei = DriveApp.getFileById(ss.getId());
+    folder.addFile(datei);
+    DriveApp.getRootFolder().removeFile(datei);
+    return json_({ id: ss.getId(), angelegt: true, name: req.name });
+  }
   const folder = DriveApp.getFolderById(req.folderId);
   const blob = UrlFetchApp.fetch(req.url).getBlob().setName(req.name);
   const file = folder.createFile(blob);

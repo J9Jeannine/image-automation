@@ -13,6 +13,12 @@ hochladen, neu generieren.
 Führe den image-automation Workflow aus dem Repo `j9jeannine/image-automation`, Branch
 `claude/adoring-fermat-ikg9pb`, aus.
 
+0. **Zuerst die Arbeitsliste, nicht die Kommentare:** `python3 scripts/offene_ads.py`.
+   Exit 1 heißt, dass Zeilen offen sind — dann ist „nichts Neues“ eine Falschaussage,
+   auch wenn sich kein Kommentar geändert hat (CLAUDE.md §2f). Am Ende jeder gelieferten
+   Zeile `python3 scripts/check_completeness.py ads …`: Exit 1 = nicht „fertig“ melden,
+   die Ad-Copy deckt dann nicht jede Ad ab (CLAUDE.md §2g).
+
 1. Lies `docs/workflow.md` und `config/automation.config.json` aus diesem Repo.
 2. Folge Schritt 0 (Config-Guard): die Kernübersetzung braucht keine TODO-Felder mehr
    (Sheet/Spalten/Tabs/Zielsprachen sind fest konfiguriert). Nur die optionale

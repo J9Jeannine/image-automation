@@ -527,9 +527,10 @@
     "skript": "python3 agent/ad_copy_sheet.py <liefer_ordner_id> <produkt> <markt> <zeilen.json>",
     "exit_codes": {
       "0": "in die Tabelle geschrieben und zurueckgelesen",
-      "3": "keine Tabelle im Ordner -> CSV angelegt, im Bericht nennen",
+      "3": "keine Tabelle im Ordner und der bereitgestellte Apps-Script-Endpunkt kennt die Aktion 'sheet' noch nicht -> CSV angelegt, im Bericht nennen. Nach einmaligem Neubereitstellen von apps-script/Code.gs legt die Routine die Tabelle selbst an.",
       "1": "Fehler, nichts geschrieben"
-    }
+    },
+    "abdeckung_pflicht": "Die Ad-Copy muss JEDE gelieferte Ad abdecken. Pruefung: python3 scripts/check_ad_copy.py <liefer_ordner_id> <produkt> <markt>. Exit 1 = Luecke/Dublette/leere Zelle, dann nicht 'fertig' melden (CLAUDE.md 2g). scripts/check_completeness.py ads ruft diese Pruefung selbst auf."
   },
   "gesperrte_produkte": {
     "_comment": "Produkte, die NICHT mehr angefasst werden duerfen: nicht pruefen, nicht neu rendern, nicht hochladen. Vorgabe von Jeannine. Gilt fuer BILD-PRUEFER und KORREKTUR. Siehe CLAUDE.md 3d.",
@@ -566,5 +567,22 @@
     "kein_rueckfall_begruendung": "Am 2026-12-10 hat die Ersatzsuche in der oeffentlichen Werbebibliothek fuer frimod/Rovelle 9 von 20 Ads geliefert und vier Bilder eines fremden Produkts (Purixin) mit in den Ordner gebracht. Jeannine: 'wir wollen keine anderen komischen Bilder haben sondern sollen die original bilder sein'. Laesst sich eine UUID nicht aufloesen, ist das ein Befund fuer den Bericht -- es wird NICHT gesucht.",
     "fallback_playwright": "agent/fetch_ad.js -- nur fuer Facebook-Ad-Library-Links und wenn die API zu einer Ad keine Medien kennt",
     "netzwerk": "Alle AfterLib-Hosts sind aus der Sandbox erreichbar (gemessen 2026-12-10). Es ist nichts freizuschalten; es fehlt nur der Schluessel."
+  },
+  "dubletten": {
+    "_comment": "Optisch gleiche Quellbilder. MD5 findet nur byte-gleiche Dateien; Facebook liefert dasselbe Motiv mit anderen Bytes aus. Gemessen am 2026-12-30: 'nicora - Hengivra' 22 Dateien / 15 Motive, 'prosta vit - Prostavia' 12 Dateien / 10 Motive. Siehe CLAUDE.md 2h.",
+    "verfahren": "aHash 16x16 Graustufen, 256 Bit",
+    "schwelle_bit": 12,
+    "skript": "python3 agent/bildhash.py <ordner_id>",
+    "benutzt_von": [
+      "agent/build_quellcopy.py",
+      "scripts/import_originale.py",
+      "scripts/offene_ads.py"
+    ]
+  },
+  "arbeitsliste": {
+    "_comment": "Was wirklich offen ist -- gezaehlt, nicht aus Kommentar-Fingerprints abgeleitet. Siehe CLAUDE.md 2f. Exit 0 = nichts offen, Exit 1 = Arbeit da.",
+    "skript": "python3 scripts/offene_ads.py [--markt ZA] [--kurz] [--ohne-hash]",
+    "ad_copy_regel_ab": "2026-12-07",
+    "hinweis_import_tabs": "sheet.import_tabs ist ['FI','ZA'] -- FRCA und NLBE werden NICHT automatisch importiert. offene_ads.py liest trotzdem alle Tabs aus sheet.tabs, damit diese Maerkte wenigstens sichtbar sind. Ob importiert werden soll, entscheidet Jeannine."
   }
 }

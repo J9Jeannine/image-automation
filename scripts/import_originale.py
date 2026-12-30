@@ -58,6 +58,7 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "agent"))
+import bildhash                                                # noqa: E402
 import gdrive                                                  # noqa: E402
 import gsheets                                                 # noqa: E402
 
@@ -91,10 +92,15 @@ def bilder_in_reihenfolge(zielordner, ad_ids):
     """Alle geholten Bilder in J9-Reihenfolge, MD5-dedupliziert.
 
     Gibt eine Liste [{nummer, ad_id, datei, url}] zurueck. Die Nummer ist dieselbe,
-    die build_quellcopy.py vergibt -- beide deduplizieren gleich, sonst laufen
-    Bildnummer und Copy-Nummer auseinander.
+    die build_quellcopy.py vergibt -- beide deduplizieren ueber dieselbe Funktion
+    `bildhash.gruppen()`, sonst laufen Bildnummer und Copy-Nummer auseinander.
+
+    Seit dem 2026-12-30 wird **optisch** verglichen, nicht nur per MD5: dasselbe
+    Motiv kommt von Facebook regelmaessig mit verschiedenen Bytes. In
+    `nicora - Hengivra` liegen deshalb 22 Dateien fuer 15 Motive -- und die
+    Zaehlung meldete dauerhaft "8 Ads fehlen", die es nie gab.
     """
-    gesehen, out, gesehene_md5, n = [], [], set(), 0
+    gesehen, out, bisher, n = [], [], [], 0
     for i in ad_ids:
         if i not in gesehen:
             gesehen.append(i)
@@ -110,10 +116,10 @@ def bilder_in_reihenfolge(zielordner, ad_ids):
             pfad = b.get("file")
             if not pfad or not os.path.exists(pfad):
                 continue
-            h = md5(pfad)
-            if h in gesehene_md5:
+            g = bildhash.gruppen(bisher + [pfad])
+            if any(x["datei"] == pfad for x in g["dubletten"]):
                 continue
-            gesehene_md5.add(h)
+            bisher.append(pfad)
             n += 1
             out.append({"nummer": n, "ad_id": i, "datei": pfad, "url": b.get("url")})
     return out
@@ -245,9 +251,30 @@ def eine_zeile(eintrag, originale_id, trocken):
     if not trocken and bilder:
         qc = os.path.join(arbeit, "quellcopy.json")
         p = subprocess.run([sys.executable, os.path.join(REPO, "agent", "build_quellcopy.py"),
-                            arbeit, qc] + list(eintrag["ad_ids"]),
+                            arbeit, qc] + list(eintrag["ad_ids"])
+                           + ["--konkurrent", eintrag["competitor"]],
                            capture_output=True, text=True, timeout=600)
         bericht["quellcopy_bau"] = (p.stdout or p.stderr or "")[-400:].strip()
+        # Exit 3 von build_quellcopy.py heisst: mindestens eine Ad dieser Zeile
+        # hat KEINE Copy -- auch nicht ueber die AfterLib-API. Bis zum
+        # 2026-12-30 wurde dieser Rueckgabewert hier weggeworfen und die Zeile
+        # galt als erledigt; die Ad-Copy-Tabelle deckte danach weniger Ads ab
+        # als geliefert wurden (CLAUDE.md 2i). Jetzt ist es ein Befund, der die
+        # Zeile als unvollstaendig markiert.
+        if p.returncode == 3:
+            fehlende = []
+            try:
+                fehlende = json.load(open(qc)).get("ad_ids_ohne_copy") or []
+            except Exception:                                      # noqa: BLE001
+                pass
+            bericht["quellcopy_unvollstaendig"] = {
+                "ad_ids_ohne_copy": fehlende,
+                "bericht": ("Die Quell-Copy fehlt fuer %d Ad-ID(s): %s. Die "
+                            "Ad-Copy-Tabelle kann diese Ads nicht abdecken. "
+                            "Nicht als erledigt melden (CLAUDE.md 2i)."
+                            % (len(fehlende), ", ".join(map(str, fehlende)))),
+            }
+            bericht.setdefault("luecken", []).append("quellcopy_unvollstaendig")
         # Kamen IDs nicht aus dem Sheet, muss das IM ORDNER stehen -- nicht nur im
         # State. Wer spaeter den Ordner oeffnet, sieht sonst 13 Bilder und haelt
         # alle fuer verlinkt. Die Datei reist mit den Bildern, der State nicht.
@@ -371,7 +398,11 @@ def main():
     for e in eintraege:
         b, ok = eine_zeile(e, originale_id, a.trocken)
         bericht["zeilen"].append(b)
-        if not ok:
+        # Eine Zeile ist auch dann nicht vollstaendig, wenn zwar alle BILDER
+        # liegen, aber die Quell-COPY einzelner Ads fehlt. Beides zaehlt, sonst
+        # meldet der Import "vollstaendig" und die Ad-Copy-Tabelle hat
+        # anschliessend zu wenige Zeilen (CLAUDE.md 2i).
+        if not ok or b.get("quellcopy_unvollstaendig"):
             luecken.append(e["j9_row"])
 
     bericht["luecken_bei_j9_zeilen"] = luecken
